@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c131b">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>MicrobiomeSimulator | Explore gut ecology</title>
+  <meta name="description" content="An offline gut microbiome simulator for education and exploratory research. Follow cell families, compare diets and explore simulated samples.">
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="colon.css">
+  <link rel="stylesheet" href="study.css">
+  <link rel="stylesheet" href="habitat.css">
+  <script defer src="Seed1337.js"></script>
+  <script defer src="multiscale.js"></script>
+  <script defer src="motility.js"></script>
+  <script defer src="digesta.js"></script>
+  <script defer src="haustra.js"></script>
+  <script defer src="gradients.js"></script>
+  <script defer src="currents.js"></script>
+  <script defer src="habitat.js"></script>
+  <script defer src="individuals.js"></script>
+  <script defer src="family-view.js"></script>
+  <script defer src="turnover.js"></script>
+  <script defer src="colon.js"></script>
+  <script defer src="community.js"></script>
+  <script defer src="flow-view.js"></script>
+  <script defer src="microscope.js"></script>
+  <script defer src="chamber-view.js"></script>
+  <script defer src="lumen-view.js"></script>
+  <script defer src="world-view.js"></script>
+  <script defer src="wall-view.js"></script>
+  <script defer src="journey-view.js"></script>
+  <script defer src="gradient-view.js"></script>
+  <script defer src="colon-view.js"></script>
+  <script defer src="contact-view.js"></script>
+  <script defer src="assays.js"></script>
+  <script defer src="study.js"></script>
+  <script defer src="study-view.js"></script>
+  <script defer src="interface.js"></script>
+</head>
+<body>
+  <header>
+    <a class="wordmark" href="#colon" aria-label="MicrobiomeSimulator colon"><img src="mark.svg" width="36" height="36" alt=""><span>Microbiome<span>Simulator</span></span></a>
+    <nav aria-label="Views">
+      <a href="#colon"><i data-icon="pulse"></i>Colon</a>
+      <a href="#simulation"><i data-icon="scope"></i>Microscope</a>
+      <a href="#interactions"><i data-icon="network"></i>Interactions</a>
+      <a href="#dna"><i data-icon="dna"></i>Lysis &amp; DNA</a>
+      <a href="#species"><i data-icon="book"></i>Species</a>
+      <a href="#lab"><i data-icon="sample"></i>Lab</a>
+    </nav>
+    <div class="utilities">
+      <button id="profile" class="outline" title="Choose a starting distribution"><i data-icon="sample"></i><b>Classic</b><i data-icon="down"></i></button>
+      <button id="guide" title="Model guide" aria-label="Model guide"><i data-icon="help"></i><span>Model guide</span></button>
+      <button class="outline" id="export" title="Export simulation as JSON" aria-label="Export simulation as JSON"><i data-icon="download"></i><span>Export</span></button>
+    </div>
+  </header>
+  <main>
+    <section id="colon" aria-label="Spatial colon simulation" hidden>
+      <div class="colon-main">
+        <div class="row colon-head">
+          <h1>Colon atlas</h1>
+          <div class="row colon-time">
+            <span class="clock"></span>
+            <button id="colon-play" title="Pause or resume" aria-label="Pause or resume"></button>
+            <select id="colon-speed" aria-label="Simulation speed">
+              <option value="1">1x</option><option value="2">2x</option><option value="5">5x</option><option value="10">10x</option>
+            </select>
+            <button class="outline" id="colon-step">+1 h</button>
+            <button class="outline" id="colon-day">+1 day</button>
+            <button class="subtle" id="colon-reset" title="Restart this profile" aria-label="Restart this profile"><i data-icon="reset"></i></button>
+          </div>
+        </div>
+        <div id="axial" role="group" aria-label="Select a colon segment"></div>
+        <div class="patch-frame">
+          <div class="row patch-title">
+            <h2 id="region-name"></h2>
+            <div class="segmented" id="patch-layer" role="group" aria-label="Mucosal view">
+              <button aria-pressed="false">Tissue</button><button aria-pressed="false">Oxygen</button>
+              <button aria-pressed="false">Gradients</button><button aria-pressed="false">Flow</button>
+              <button aria-pressed="true">Lumen</button>
+              <button aria-pressed="false">Biofilm</button>
+            </div>
+          </div>
+          <div id="chem-tools">
+            <select id="chem-layer" aria-label="Chemical gradient">
+              <option value="pressure">Acid pressure</option>
+              <option value="competition">Contested food</option>
+              <option value="food">Available food</option>
+              <option value="shared">Cross-feeding pool</option>
+            </select>
+            <select id="chem-focus" aria-label="Follow a cell"></select>
+            <label><input id="chem-links" type="checkbox" checked>Links</label>
+            <button class="outline" id="chem-mix" title="Pause and spread dissolved material evenly in this segment">Mix lumen</button>
+          </div>
+          <div id="flow-tools" hidden>
+            <select id="flow-layer" aria-label="Fluid map">
+              <option value="velocity">Axial velocity</option>
+              <option value="pressure">Fluid pressure</option>
+              <option value="shear">Shear stress</option>
+              <option value="yield">Yield zones</option>
+              <option value="elastic">Elastic stress</option>
+              <option value="viscosity">Apparent viscosity</option>
+            </select>
+            <span id="flow-key"><span></span><i></i><span></span></span>
+          </div>
+          <div id="material-tools" hidden>
+            <label>Yield threshold <output id="yield-value" for="yield-level"></output>
+              <input id="yield-level" type="range" min="0" max="0.2" step="0.01">
+            </label>
+            <label>Stress memory <output id="memory-value" for="memory-time"></output>
+              <input id="memory-time" type="range" min="0" max="120" step="15">
+            </label>
+            <button class="outline" id="ellis-only">Ellis only</button>
+            <button class="outline" id="fluid-defaults">Defaults</button>
+            <span id="material-note" role="status"></span>
+          </div>
+          <div class="flow-strip">
+            <strong id="motor-mode"></strong>
+            <span id="local-viscosity" title="Low-stress viscosity of the shear-thinning component"></span>
+            <span id="surface-count"></span>
+            <label><input id="show-flow" type="checkbox" checked>Flow lines</label>
+          </div>
+          <div id="passage-tools">
+            <div id="passage-strip">
+              <canvas id="passage-track" aria-label="Position of stool across the four regions"></canvas>
+              <div><span>Ascending</span><span>Transverse</span><span>Descending</span><span>Sigmoid</span></div>
+            </div>
+            <button class="outline" id="follow-stool" aria-pressed="false" title="Play and follow the nearest stool portion across regions until it exits">Follow stool</button>
+            <button class="outline" id="next-stool" title="Advance up to 72 hours, stopping at the next stool exit">Next stool</button>
+            <button class="link" id="jump-meal">Meal tracker</button>
+          </div>
+          <div id="chamber-tools">
+            <div class="segmented" role="group" aria-label="Lumen camera">
+              <button id="cutaway" aria-pressed="true">3D cutaway</button>
+              <button id="section" aria-pressed="false" title="Same camera without GPU rendering">Canvas 2D</button>
+            </div>
+            <label id="rotate-label">Rotate
+              <input type="range" id="chamber-angle" min="0" max="360" value="28" step="1">
+            </label>
+            <label title="Lower cohesion encourages breakup under strain. Higher cohesion allows larger aggregates. Applies from the next hour.">
+              Cohesion <input type="range" id="cohesion" min="0.55" max="1.5" value="1" step="0.05">
+              <output id="cohesion-value" for="cohesion">1.00</output>
+            </label>
+            <span id="render-mode" role="status"></span>
+          </div>
+          <div id="lens-dock">
+            <div id="lens" aria-label="Shared colon camera" role="group">
+              <button data-aim="whole" aria-label="Fit entire colon">Whole colon</button>
+              <button data-aim="pocket">Pocket</button>
+              <button data-aim="stool">Stool</button>
+              <button data-aim="liquid">Liquid</button>
+              <button data-aim="mucus">Mucus</button>
+              <button data-aim="cell" title="Follow a nearby cell. Press again to move to another individual.">Cell</button>
+              <button id="families" title="Inspect cell families, divisions, dormancy and deaths">Families</button>
+              <button id="release-lens" hidden>Stop following</button>
+              <div class="lens-scale">
+                <button id="lens-out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+                <input id="lens-range" aria-label="Magnification" type="range" min="0" max="1000" step="1" value="0">
+                <button id="lens-in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+                <output id="lens-level" for="lens-range">1x</output>
+              </div>
+            </div>
+          </div>
+          <div class="cross-stage">
+            <canvas id="chamber-gl" aria-hidden="true" hidden></canvas>
+            <canvas id="cross-section" aria-label="Moving lumen, colonized outer mucus, dense inner mucus, crypts and capillary oxygen supply"></canvas>
+          </div>
+          <div id="lumen-panel">
+            <div id="lumen-legend">
+              <span>Dry solids <b></b></span><span>Liquid <b></b></span><span>Gas <b></b></span>
+              <span title="Surface coverage of the extracellular polymer matrix, not a volume fraction">Biofilm cover <b></b></span>
+              <output id="matrix-events"></output>
+            </div>
+            <p id="lumen-probe"></p>
+            <div class="row"><span id="last-stool"></span><button id="sample-stool" class="outline">Sample 16S + 26S</button></div>
+          </div>
+          <div id="wall-panel" hidden>
+            <div class="study-key"><span>Active colony</span><span>Resting core</span><span>Released mucus</span></div>
+            <p id="wall-site"></p>
+            <button class="outline" id="wall-lens">Zoom to this site</button>
+            <small>Unrolled wall: flow runs left to right. Tap a patch or use the arrow keys on the map. Rings show gel secretion; amber marks shedding.</small>
+          </div>
+          <div id="flow-panel" hidden>
+            <div id="flow-probe">
+              <span>Axial velocity<b></b></span><span>Pressure<b></b></span>
+              <span>Shear stress<b></b></span><span>Viscosity<b></b></span>
+              <span>Elastic stress<b></b></span><span>Shear rate<b></b></span>
+            </div>
+            <div id="flow-compare" hidden>
+              <span>Net flow <b></b></span><span title="Same pressure and wall motion without yield or memory">Ellis only <b></b></span><span title="Fraction of the center-to-wall distance at the probe">Plug depth <b></b></span>
+            </div>
+            <p id="flow-note"></p>
+          </div>
+          <div id="chem-panel">
+            <div class="chem-key">
+              <span id="chem-scale">Low <i></i> High</span>
+              <span class="chem-rivals">Shared demand</span><span class="chem-partners">Cross-feeding</span>
+              <output id="chem-probe"></output>
+            </div>
+            <div class="row chem-current">
+              <button class="link" id="chem-inspect"></button>
+              <span id="chem-state"></span>
+              <button class="link" id="chem-family" hidden>Families</button>
+            </div>
+            <div id="chem-flux"></div>
+            <div id="cell-motion"></div>
+            <div id="chem-response"></div>
+            <div id="chem-neighbors"></div>
+          </div>
+          <button id="atlas-contact" class="contact-strip" title="Open simulated cell contacts">
+            <i data-icon="contact"></i><b>Simulated contact</b><span></span><i data-icon="right"></i>
+          </button>
+          <div id="patch-kpis"></div>
+        </div>
+        <section class="colon-trace" id="journey" aria-label="Meal to evacuation">
+          <div class="row">
+            <h2><i data-icon="leaf"></i>Meal tracker</h2>
+            <div class="study-actions">
+              <select id="meal-pick" aria-label="Trace a meal"></select>
+              <button id="trace-feed" class="primary" title="Feed now, advance one hour and start a fresh carbon trace">Feed &amp; trace</button>
+            </div>
+          </div>
+          <p id="meal-title"></p>
+          <div id="meal-path"></div>
+          <p id="meal-lots"></p>
+          <div id="meal-carbon" hidden></div>
+          <div id="outlet">
+            <div><h2>Rectal reservoir</h2><p id="rectal-status"></p></div>
+            <meter id="rectal-load" min="0" max="2.4" value="0" aria-label="Fill relative to release threshold"></meter>
+            <button class="outline" id="empty-rectum" title="Release stored portions on the next step and advance one hour">Evacuate now</button>
+          </div>
+          <details id="past-stools"><summary>Evacuation history</summary><div></div></details>
+        </section>
+        <div class="colon-trace">
+          <div class="row"><h2><i data-icon="pulse"></i>Segment history</h2>
+            <select id="trace" aria-label="Local trend">
+              <option value="host">Barrier &amp; inflammation</option>
+              <option value="scfa">Short-chain fatty acids</option>
+              <option value="biomass">Lumen &amp; mucus occupancy</option>
+              <option value="flow">Signed flow</option>
+              <option value="hydraulics">Pressure &amp; shear</option>
+              <option value="material">Plug &amp; memory</option>
+              <option value="phases">Liquid / solids / gas</option>
+              <option value="pockets">Pockets &amp; biofilm</option>
+              <option value="colonies">Colonies &amp; dormancy</option>
+              <option value="respiration">Oxygen &amp; nitrate</option>
+              <option value="protein">Protein fermentation</option>
+            </select>
+          </div>
+          <canvas id="local-history" aria-label="Seven-day rolling history, or all available hours if fewer"></canvas>
+          <div id="trace-key"></div>
+        </div>
+      </div>
+      <div class="colon-side">
+        <div class="row"><h2><i data-icon="leaf"></i>Meal schedule</h2>
+          <label class="auto"><input type="checkbox" id="automatic" checked> Auto</label>
+        </div>
+        <select id="colon-diet" aria-label="Scheduled diet"></select>
+        <div id="meal-slots"></div>
+        <button id="feed" class="outline">Feed now<i data-icon="plus"></i></button>
+        <p id="meal-note"></p>
+        <div class="row"><h2>Upper GI inflow</h2><small>Last hour</small></div>
+        <div id="inflow"></div>
+        <h2><i data-icon="sliders"></i>Transit</h2>
+        <div id="transit" class="segmented" role="group" aria-label="Transit speed"></div>
+        <div class="wave-jump">
+          <span>Watch next</span>
+          <button class="outline" id="reverse-wave" title="Advance to the next retrograde contraction in this region">Reversal</button>
+          <button class="outline" id="push-wave" title="Advance to the next propulsive contraction in this region">Surge</button>
+        </div>
+        <p id="transit-note"></p>
+        <h2><i data-icon="pill"></i>Antibiotic pulse</h2>
+        <div class="row pulse-controls">
+          <select id="spectrum" aria-label="Simulated spectrum"><option>Broad</option><option>Narrow</option></select>
+          <button id="colon-pulse" class="antibiotic">Apply pulse</button>
+        </div>
+        <p id="exposure"></p>
+        <div id="whole-body">
+          <div class="row"><h2>Whole community</h2><button class="link" id="colon-trends">Trends<i data-icon="right"></i></button></div>
+          <div id="global-scores"></div>
+          <p id="context-note"></p>
+        </div>
+      </div>
+      <div id="local-data">
+        <section><h2>Guild occupancy</h2><p>Planktonic / attached &middot; relative units</p><div id="guild-readings"></div></section>
+        <section><h2>Local chemistry</h2><p>Substrates, products and gases</p><div id="chemical-readings"></div></section>
+        <section><h2>Host response</h2><p>Barrier, defenses and epithelial metabolism</p><div id="host-readings"></div></section>
+      </div>
+      <p class="colon-foot">Select a segment to inspect its mucosal patch. Except for modeled pH and the clock, values are illustrative indices, not clinical measurements. <button class="link" id="colon-guide">How the model works</button></p>
+    </section>
+    <section id="lab" hidden aria-label="Longitudinal samples and matched experiments">
+      <div class="row study-head">
+        <div><h1>Experiment lab</h1><p id="lab-run"></p></div>
+        <div class="segmented" role="group" aria-label="Lab view">
+          <button id="lab-samples" aria-pressed="true">Sequencing</button>
+          <button id="lab-runs" aria-pressed="false">Compare runs</button>
+        </div>
+      </div>
+      <section id="series-panel">
+        <div class="study-toolbar">
+          <label>Sample<select id="series-site">
+            <option value="liquid">Lumen fluid</option><option value="mucus">Outer mucus</option>
+            <option value="stool">Last evacuation</option><option value="all">All available</option>
+          </select></label>
+          <label id="series-location">Region<select id="series-region"></select></label>
+          <label>Reads per marker<select id="series-depth">
+            <option value="1000">1,000</option><option value="10000" selected>10,000</option><option value="50000">50,000</option>
+          </select></label>
+          <button class="primary" id="series-take">Collect pair</button>
+          <label>Auto-collect<select id="series-auto"><option value="0">Off</option><option value="6">Every 6 h</option>
+            <option value="24">Every day</option><option value="exit">At evacuation</option></select></label>
+          <button class="outline" id="series-day">+1 day</button>
+        </div>
+        <p id="series-message" role="status"></p>
+        <div class="study-block">
+          <div class="row">
+            <h2>Sample history</h2>
+            <div class="study-actions">
+              <select id="series-marker" aria-label="Marker"><option value="16S">16S / bacteria &amp; archaea</option><option value="26S">26S / yeast</option></select>
+              <button class="outline" id="series-download">Export marker CSV</button>
+            </div>
+          </div>
+          <p id="series-note"></p>
+          <div id="series-empty">No saved samples for this run. Collect a pair now, or enable auto-collection and advance the clock.</div>
+          <div id="series-data" hidden>
+            <div id="series-key"></div>
+            <div id="series-chart" aria-label="Stacked read proportions by sample"></div>
+            <div class="study-toolbar">
+              <label>Reference<select id="series-ref"></select></label>
+              <label>Inspect<select id="series-inspect"></select></label>
+            </div>
+            <div id="series-metrics" class="study-values"></div>
+            <div class="study-table-wrap"><table class="study-table"><thead id="series-head"></thead><tbody id="series-body"></tbody></table></div>
+          </div>
+          <small>Simulated pairs only. Workbook and local reports stay separate. Samples last for this run in this tab. Export before resetting.</small>
+        </div>
+      </section>
+      <section id="comparison-panel" hidden>
+        <div class="row">
+          <h2>Matched scenarios</h2>
+          <div class="study-actions">
+            <select id="trial-length" aria-label="Duration"><option value="24">24 hours</option><option value="168" selected>7 days</option><option value="720">30 days</option></select>
+            <button class="primary" id="trial-start">Start comparison</button>
+            <button class="outline" id="trial-pause" disabled>Pause</button>
+            <button class="outline" id="trial-download" disabled>Export CSV</button>
+          </div>
+        </div>
+        <p id="trial-note">Three independent copies start at the current hour. Only the chosen diet and transit change. Your main run stays paused.</p>
+        <div id="trial-arms"></div>
+        <div class="study-block">
+          <div class="row"><h2>Trajectories</h2><select id="trial-metric" aria-label="Comparison metric"></select></div>
+          <p id="trial-status" role="status"></p>
+          <canvas id="trial-plot" aria-label="Three trajectories on a common scale"></canvas>
+          <label class="study-scrub">Inspect hour<input type="range" min="0" max="1" value="0" id="trial-hour" disabled><output id="trial-time"></output></label>
+          <small>One clock for all three scenarios. Slider playback does not run the models again. Indices are educational, not clinical predictions.</small>
+        </div>
+      </section>
+    </section>
+    <section id="simulation" aria-label="Gut microbiome simulation">
+      <div id="stage">
+        <canvas id="field" tabindex="0" aria-label="Shared colon camera. Use plus or minus to zoom and arrows to pan. Select a bacterium to inspect it."></canvas>
+        <div id="scope-dock"></div>
+        <label class="glass" id="scope-rotate">Rotate<input type="range" id="scope-angle" min="0" max="360" value="0" step="1"></label>
+        <div id="scope-position"></div>
+        <div id="scenario">
+          <label class="preset"><i data-icon="leaf"></i><select id="diet" aria-label="Diet scenario"></select></label>
+          <button class="antibiotic" id="pulse" title="Simulate an antibiotic disturbance"><i data-icon="pill"></i>Antibiotics</button>
+          <button class="glass" id="day" title="Advance the model by 24 hours">+1 day</button>
+        </div>
+        <div id="stamp"><span class="status"><b></b><span>Live</span></span><span class="clock"></span></div>
+        <div class="field-tools">
+          <button class="glass" id="labels" aria-pressed="true" title="Show or hide species labels"><i data-icon="tag"></i>Labels</button>
+          <button class="glass" id="field-contact" title="Inspect simulated cell contacts" aria-label="Cell contact"><i data-icon="contact"></i></button>
+          <button class="glass" id="paths" aria-pressed="false" title="Highlight study examples" aria-label="Highlight study examples"><i data-icon="network"></i></button>
+          <button class="glass" id="expand" title="Expand microscope" aria-label="Expand microscope"><i data-icon="expand"></i></button>
+        </div>
+        <div id="field-hint" hidden>Study examples &middot; donor to consumer</div>
+        <div id="disturbance" hidden></div>
+        <button class="glass" id="overview" aria-label="Fit the entire habitat" title="View the whole habitat"><canvas width="240" height="130"></canvas></button>
+        <div id="hover" hidden></div>
+        <div class="transport glass">
+          <button id="toggle" aria-label="Pause" title="Pause (Space)"><i data-icon="pause"></i></button>
+          <button id="step" aria-label="Advance one hour" title="Advance one hour"><i data-icon="step"></i></button>
+          <div role="group" aria-label="Simulation speed" id="speeds"></div>
+          <button id="restart" aria-label="Restart simulation" title="Restart simulation"><i data-icon="reset"></i></button>
+        </div>
+        <div class="zoom glass">
+          <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+          <button id="zoom" title="Recenter and reset zoom" aria-label="Recenter and reset zoom">100%</button>
+          <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+        </div>
+      </div>
+      <section id="monitor" aria-label="Live model indicators">
+        <div id="metrics"></div>
+        <button class="outline" id="analytics"><i data-icon="sliders"></i>Inputs &amp; trends<i data-icon="down"></i></button>
+      </section>
+      <section id="trends" aria-label="Population dynamics">
+        <div class="row">
+          <h2><i data-icon="pulse"></i>Trends</h2>
+          <div class="segmented" id="periods" role="group" aria-label="Chart window"></div>
+        </div>
+        <select id="series" aria-label="Trend metric">
+          <option value="population">Community composition (%)</option>
+          <option value="recovery">Biomass &amp; biodiversity</option>
+          <option value="mucin">Butyrate &amp; mucin</option>
+          <option value="tma">TMA &amp; TMAO</option>
+          <option value="rose">Roseburia abundance (%)</option>
+          <option value="tracked" disabled>Inspect a taxon to track it</option>
+        </select>
+        <div class="plot">
+          <canvas id="chart" aria-label="Relative abundance by phylum over simulated time"></canvas>
+          <div id="readout" hidden></div>
+        </div>
+        <div id="legend"></div>
+        <p id="trend-note"></p>
+        <details id="balance">
+          <summary>Carbon &amp; electron balance</summary>
+          <p id="inventory"></p>
+          <p id="exchange"></p>
+        </details>
+        <button class="outline" id="back-field">Back to simulator<i data-icon="up"></i></button>
+      </section>
+    </section>
+    <section id="interactions" class="page" hidden>
+      <div class="row"><h1>Interaction map</h1><button class="outline" id="map-guide"><i data-icon="help"></i>Model guide</button></div>
+      <div class="row map-options">
+        <div id="layers" class="segmented" role="group" aria-label="Map layer"></div>
+        <div class="row">
+          <select id="map-diet" aria-label="Map diet"></select>
+          <button class="outline" id="map-day">+1 day</button>
+          <button class="outline" id="map-play" aria-label="Pause or resume simulation"></button>
+        </div>
+      </div>
+      <div id="pathways"></div>
+      <div id="contact-view" hidden>
+        <div class="row contact-head">
+          <h2><i data-icon="contact"></i>Simulated cell contact</h2>
+          <label><input id="strikes" type="checkbox" checked> Allow strikes</label>
+        </div>
+        <div class="contact-grid">
+          <div class="contact-stage">
+            <div class="row contact-time"><span id="meet-where"></span><time id="meet-when"></time></div>
+            <canvas id="encounter" aria-label="Illustration of a simulated encounter between two neighboring cells"></canvas>
+            <div id="meet-names">
+              <button id="meet-a"></button><i data-icon="right"></i><button id="meet-b"></button>
+            </div>
+            <div class="contact-caption"><strong id="meet-result"></strong><span id="meet-description"></span></div>
+            <div class="row contact-buttons">
+              <button class="outline" id="replay"><i data-icon="reset"></i>Replay</button>
+              <button class="outline" id="meet-step">+1 h</button>
+              <button class="outline" id="meet-next">Next contact<i data-icon="step"></i></button>
+            </div>
+          </div>
+          <section class="contact-events">
+            <div class="row"><h2>Last 24 hours</h2><span class="clock"></span></div>
+            <div id="contact-counts"></div>
+            <div class="row">
+              <select id="contact-filter" aria-label="Contact outcome">
+                <option value="all">All contacts</option><option value="hit">Strikes</option>
+                <option value="blocked">Blocked</option><option value="bump">Bumps</option>
+              </select>
+              <select id="contact-region" aria-label="Contact segment"><option value="all">All segments</option></select>
+            </div>
+            <div id="contact-log" aria-label="Simulated encounters"></div>
+          </section>
+        </div>
+        <div class="note" id="contact-note"></div>
+      </div>
+      <div id="species-map">
+      <p>Explore one species at a time. Select a neighbor to move through the network.</p>
+      <div class="filters">
+        <select id="focus" aria-label="Focus species"></select>
+        <select id="type" aria-label="Interaction type">
+          <option value="all">All interactions</option><option value="out">Provides food</option>
+          <option value="in">Receives food</option><option value="compete">Competition</option>
+          <option value="study">Study examples</option>
+        </select>
+      </div>
+      <div class="map-key"><span>Cross-feeding</span><span>Competition</span><span>Studied pair</span></div>
+      <div id="network"></div>
+      <div id="paging" class="row">
+        <span id="match-count"></span>
+        <div><button id="prev" class="outline" aria-label="Previous interactions"><i data-icon="left"></i></button>
+        <button id="next" class="outline" aria-label="Next interactions"><i data-icon="right"></i></button></div>
+      </div>
+      <div class="note" id="evidence"></div>
+      </div>
+    </section>
+    <section id="dna" class="page" hidden>
+      <div class="row"><h1>Lysis &amp; DNA</h1><span class="clock"></span></div>
+      <p>Follow a fictional DNA fragment. The cell causing lysis, the DNA source, and the possible recipient have different roles.</p>
+      <div class="row" id="dna-heading">
+        <select id="episode" aria-label="Select an illustrative event"></select>
+        <div class="row"><button class="outline" id="advance">Next step<i data-icon="right"></i></button><button class="outline" id="dna-play" aria-label="Pause or resume simulation"></button></div>
+      </div>
+      <div id="sequence"></div>
+      <div class="note"><strong>Why not 26S?</strong> Bacterial ribosomes generally contain 16S, 23S and 5S rRNAs. The 26S label is common in yeasts. Lysis can release DNA, but release does not imply uptake or stable inheritance. These scripted events use an anonymous marker, not an rRNA gene or a prediction for named species.</div>
+      <div class="row"><h2>Event history</h2><button class="link" id="live-story">Follow latest</button></div>
+      <div id="log"></div>
+    </section>
+    <section id="species" class="page" hidden>
+      <div class="row"><h1 id="library-title">Species library</h1><span class="count" id="found"></span></div>
+      <div id="library-mode" class="segmented" role="group" aria-label="Community or lab results">
+        <button data-report="live" aria-pressed="true">Live</button>
+        <button data-report="workbook" aria-pressed="false">Workbook</button>
+        <button data-report="16S" aria-pressed="false">16S</button>
+        <button data-report="26S" aria-pressed="false">26S</button>
+        <button data-report="proteins" aria-pressed="false">Proteins</button>
+      </div>
+      <div id="live-library">
+        <p id="library-note"></p>
+        <div class="filters">
+          <label class="search"><i data-icon="search"></i><input type="search" id="search" placeholder="Search species or metabolites" aria-label="Search species or metabolites"></label>
+          <select id="phylum" aria-label="Phylum"><option value="">All phyla</option></select>
+          <select id="role" aria-label="Ecological role"><option value="">All roles</option></select>
+        </div>
+        <label class="only" hidden><input id="detected" type="checkbox" checked> Detected at start only</label>
+        <label class="only"><input id="added-only" type="checkbox"> Show only the new Classic bacteria</label>
+        <div id="library"></div>
+      </div>
+      <section id="lab-report" hidden>
+        <h2 id="report-heading"></h2>
+        <p id="report-description"></p>
+        <div id="marker-source" class="segmented" role="group" aria-label="Marker data source" hidden>
+          <button id="marker-sim" aria-pressed="true">Simulated</button>
+          <button id="marker-file" aria-pressed="false">Local file</button>
+        </div>
+        <div id="simulated-sample" hidden>
+          <p id="sample-note"></p>
+          <div class="filters">
+            <select id="sample-site" aria-label="Sample material">
+              <option value="liquid">Lumen fluid</option>
+              <option value="mucus">Outer mucus</option>
+              <option value="stool">Last passed stool</option>
+            </select>
+            <select id="sample-region" aria-label="Sample region"></select>
+            <select id="sample-depth" aria-label="Reads per marker">
+              <option value="1000">1,000 reads</option>
+              <option value="10000" selected>10,000 reads</option>
+              <option value="50000">50,000 reads</option>
+            </select>
+          </div>
+          <div class="row">
+            <button id="take-pair" class="primary">Sample both markers</button>
+            <button id="save-pair" class="outline">Save to lab</button>
+            <button id="sample-csv" class="link">Download simulated CSV</button>
+          </div>
+          <small>One snapshot, two separate read totals. Switch 16S / 26S to compare the same draw. Passed stool becomes available after an exit.</small>
+        </div>
+        <div class="filters" id="workbook-controls">
+          <select id="report-sample" aria-label="Workbook sample"></select>
+          <select id="report-rank" aria-label="Workbook resolution"><option>Genus</option><option>Species</option></select>
+          <label class="only"><input id="nonzero" type="checkbox" checked> Nonzero only</label>
+        </div>
+        <div id="report-import" hidden>
+          <p id="report-format"></p>
+          <div class="row">
+            <input type="file" id="report-file" accept=".csv,.tsv,.txt" hidden>
+            <button class="primary" id="open-report" aria-describedby="report-format">Open CSV or TSV</button>
+            <button class="link" id="forget-report" hidden>Clear report</button>
+          </div>
+          <p id="report-error" role="alert" hidden></p>
+        </div>
+        <p id="report-source" role="status"></p>
+        <div id="report-browser" hidden>
+          <div class="row">
+            <label class="search"><i data-icon="search"></i><input type="search" id="report-search" aria-label="Search this report" placeholder="Search this report"></label>
+            <span class="count" id="report-count"></span>
+          </div>
+          <div id="report-rows"></div>
+          <button id="more-rows" class="outline">Show more</button>
+        </div>
+      </section>
+    </section>
+    <aside>
+      <section class="controls">
+        <div class="row"><h2><i data-icon="sliders"></i>Environment</h2>
+          <button id="defaults" class="subtle" aria-label="Reset environment" title="Reset environment"><i data-icon="reset"></i></button>
+        </div>
+        <label class="preset"><i data-icon="leaf"></i><select id="preset" aria-label="Environment preset"></select></label>
+        <p id="food-description"></p>
+        <div id="knobs"></div>
+      </section>
+      <section class="community">
+        <div class="row"><h2><i data-icon="pie"></i>Community</h2>
+          <button id="all-species" class="link">Browse taxa<i data-icon="right"></i></button>
+        </div>
+        <div id="bar" aria-hidden="true"></div>
+        <div id="breakdown"></div>
+        <div class="row diversity"><span>Shannon diversity <button class="subtle" id="about-h" aria-label="About Shannon diversity" title="About Shannon diversity"><i data-icon="info"></i></button></span><strong id="shannon"></strong></div>
+        <button class="antibiotic" id="disrupt"><i data-icon="pill"></i>Simulate antibiotics</button>
+        <p id="recovery-status"></p>
+      </section>
+    </aside>
+  </main>
+  <dialog id="detail" aria-labelledby="detail-title">
+    <form method="dialog"><button aria-label="Close" class="subtle"><i data-icon="close"></i></button></form>
+    <div id="content"></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <noscript>This simulator needs JavaScript enabled. No network connection is required.</noscript>
+</body>
+</html>
