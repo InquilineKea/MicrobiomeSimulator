@@ -7,6 +7,16 @@ and examine simulated samples. The model is illustrative, not a clinical predict
 Open `index.html` in a modern browser. There is no installer, server, or
 internet requirement. The model guide contains links to the supporting studies.
 
+**Written with AI assistance.** The code and this README were produced by an AI
+coding assistant on 2026-12-25: 12,229 lines across 37 files arrived in the first
+commit at 18:17 local time, with two further feature commits at 19:25 and 19:40.
+The commit history is all under one human name and does not distinguish any
+hand-written part, so take the whole of it as assisted work unless you know
+otherwise. The human contribution was the specification and the direction, and
+the Seed1337 sample described below came from a person, not from the assistant.
+The 68 checks in `check.cjs` are the assistant's own; nothing here has been
+independently validated.
+
 ## Public data
 
 **Classic** uses illustrative starting shares. **Seed1337** is a historical
