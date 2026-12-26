@@ -7,6 +7,7 @@ const Currents = require("./currents.js");
 const Gradients = require("./gradients.js");
 const Motility = require("./motility.js");
 const Digesta = require("./digesta.js");
+const Dairy = require("./dairy.js");
 const Haustra = require("./haustra.js");
 const Habitat = require("./habitat.js");
 const Individuals = require("./individuals.js");
@@ -419,6 +420,89 @@ test("Seed1337 context applies to both resolutions without treating all vegetari
     assert.ok(m.budget.peak < 1e-10);
     m.levels = presets.Fasting;
     assert.ok(run(m, 72).butyrate < f.butyrate);
+  }
+});
+
+test("dairy boluses keep their own enzyme settings and cannot skip upper GI transit", () => {
+  const upper = new Colon.UpperGI();
+  const serving = {food: "heated", grams: 10, lactase: 0};
+  assert.throws(() => Dairy.serve(upper, 0, {...serving, food: "free"}), RangeError);
+  assert.throws(() => Dairy.serve(upper, 0, {...serving, grams: NaN}), RangeError);
+  Dairy.serve(upper, 0, serving);
+  upper.begin(1, presets.Fasting);
+  upper.release(); upper.release();
+  assert.equal(upper.dairy.inflow, 0);
+  upper.release();
+  assert.ok(upper.dairy.inflow > 0);
+  Dairy.serve(upper, 1, {...serving, supplement: true});
+  Dairy.serve(upper, 1, {...serving, lactase: 100});
+  for (let i = 0; i < 100 * Motility.steps; i++) upper.release();
+  const d = upper.dairy;
+  assert.equal(d.active.length, 0);
+  assert.equal(d.cultures, 0);
+  assert.ok(Math.abs(d.delivered - 12) < 1e-9 && Math.abs(d.digested - 18) < 1e-9);
+  assert.equal(upper.meals.length, 0);
+});
+
+test("matched dairy challenge separates lactase, yogurt and background gas without seeding residents", () => {
+  const m = new Community("Species", "Seed1337");
+  const job = new Study.Comparison(m, Dairy.challenge(12).map(serving =>
+    ({diet: "Current inputs", transit: "Normal", serving})), 24);
+  for (let h = 0; h < 24; h++) job.step();
+  const [high, low, free, live] = job.arms;
+  assert.equal(m.hour, 0);
+  assert.equal(m.colon.upper.dairy.ingested, 0);
+  assert.equal(free.rows.at(-1).delivered, 0);
+  assert.ok(free.rows.some(v => v.breathH > 0));
+  assert.ok(live.branch.history[2].dairy.activity.every(x => x > 0));
+  assert.ok(high.rows[6].stock < live.rows[6].stock && live.rows[6].stock < low.rows[6].stock);
+  assert.ok(low.rows[6].water > high.rows[6].water && low.rows[6].breathH > high.rows[6].breathH);
+  assert.ok(low.rows.at(-1).fermented > live.rows.at(-1).fermented);
+  assert.ok(job.export().includes("host_lactase_pct") && job.export().includes('"D"'));
+  for (const arm of job.arms) {
+    const b = arm.branch;
+    assert.equal(b.current.richness, m.current.richness);
+    assert.ok(arm.rows.every(r => Object.values(r).every(Number.isFinite)));
+    assert.ok(b.current.dairy.peakError < 1e-10 && b.budget.peak < 1e-10);
+    if (!b.colon.hydrogenMix[0]) assert.ok(arm.rows.every(r => !r.breathM));
+    for (const f of b.history) {
+      const d = f.dairy;
+      assert.ok(Math.abs(d.fermented + d.stock + d.passed - d.delivered) < 1e-10);
+      assert.ok(Math.abs(d.rate - d.consumers.reduce((n, c) => n + c.grams, 0)) < 1e-10);
+    }
+  }
+});
+
+test("lactose reaches gradients, adaptation, water, gas and stool without duplicate material", () => {
+  const a = new Community("Genus", "Seed1337"), b = a.fork();
+  a.serveDairy({food: "milk", grams: 30, lactase: 0});
+  run(a, 6);
+  assert.ok(a.current.dairy.consumers.some(c => c.adaptation > 0));
+  const grids = a.system.patches.map(p => p.chemistry.grids.v.reduce((n, v) => n + v, 0));
+  assert.ok(grids[0] > 0 && Math.abs(grids.reduce((n, v) => n + v, 0) - Dairy.carbonPerGram * a.current.dairy.stock) < 1e-10);
+  run(a, 42); run(b, 48);
+  const {nodes, gas, passage: p} = a.colon;
+  assert.ok(p.recent.at(-1).wet > b.colon.passage.recent.at(-1).wet);
+  assert.ok(Math.abs(gas.initial + gas.formed - gas.cleared - gas.vented - Haustra.gasInventory(nodes)) < 1e-10);
+  const wet = p.portions.reduce((n, part) => n + Digesta.volume(part) - part.dry, p.absorbed + p.waterOut);
+  assert.ok(Math.abs(wet - p.waterIn) < 1e-10);
+  assert.ok(a.budget.peak < 1e-10 && a.current.dairy.peakError < 1e-10);
+});
+
+test("bifidobacterial signaling is a separate hypothesis, not a fixed abundance bonus", () => {
+  const on = new Community("Species", "Seed1337");
+  on.serveDairy({food: "live", grams: 12, lactase: 10});
+  run(on, 2);
+  const off = on.fork();
+  off.colon.bifidoResponse = 0;
+  run(on, 16); run(off, 16);
+  assert.ok(on.current.nodes.some((s, i) => s.il10 > off.current.nodes[i].il10 && s.treg > off.current.nodes[i].treg));
+  assert.ok(off.current.nodes.every(s => !s.bifidoSignal));
+  assert.ok(on.current.inflammation < off.current.inflammation);
+  assert.ok(off.current.dairy.fermented > 0 && off.current.dairy.delivered === on.current.dairy.delivered);
+  for (const f of on.history) for (const s of f.nodes) {
+    for (const key of ["il10", "il6", "il1", "tnf", "treg", "iga", "junction", "inflammation"])
+      assert.ok(s[key] >= 0 && s[key] <= 1);
   }
 });
 

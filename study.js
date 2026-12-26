@@ -84,14 +84,21 @@ const Study = (() => {
     butyrate: "Butyrate", tmao: "Host TMAO", diversity: "Shannon", biomass: "Biomass",
     richness: "Richness", inner: "Inner mucus", outer: "Outer mucus", colony: "Colony cover",
     dormant: "Resting cover", film: "Biofilm matrix", rectal: "Reservoir volume",
-    evacuations: "Evacuations", residueOut: "Dry residue out"
+    evacuations: "Evacuations", residueOut: "Dry residue out",
+    stock: "Colon lactose (g)", delivered: "Lactose delivered (g)", digested: "Digested upstream (g)",
+    rate: "Lactose used (g/h)", fermented: "Lactose used (g)", passed: "Residual sugar out (g)",
+    breathH: "Breath H2 index", breathM: "Breath CH4 index", distension: "Distension",
+    water: "Water retained / h", lactate: "Lactate", acetate: "Acetate", co2: "Dissolved CO2",
+    ph: "Mean pH", inflammation: "Inflammation", junction: "Junction integrity", treg: "Treg",
+    il10: "IL-10", il6: "IL-6", tnf: "TNF-alpha", il1: "IL-1 beta", iga: "Secretory IgA"
   };
   function point(model, start) {
     const f = model.current, row = {hour: f.hour};
     for (const key of Object.keys(measures)) {
-      row[key] = f[key] ?? sum(f.nodes.map(n => n[key])) / f.nodes.length;
+      row[key] = f.dairy[key] ?? f[key] ?? sum(f.nodes.map(n => n[key])) / f.nodes.length;
     }
     for (const key of ["evacuations", "residueOut"]) row[key] -= start[key];
+    for (const key of ["delivered", "digested", "fermented", "passed"]) row[key] -= start.dairy[key];
     return row;
   }
 
@@ -103,11 +110,12 @@ const Study = (() => {
       this.profile = model.sample || "Classic";
       this.rank = model.rank;
       this.baseline = model.current;
-      this.arms = configs.map(({diet, transit}, i) => {
+      this.arms = configs.map(({diet, transit, serving}, i) => {
         const branch = model.fork();
         if (diet !== "Current inputs") branch.levels = [...Gut.presets[diet]];
         branch.colon.transit = transit;
-        return {name: "ABC"[i], diet, transit, branch, rows: [point(branch, this.baseline)]};
+        if (serving) branch.serveDairy(serving);
+        return {name: "ABCD"[i], diet, transit, serving, branch, rows: [point(branch, this.baseline)]};
       });
     }
     step() {
@@ -118,9 +126,12 @@ const Study = (() => {
     }
     export() {
       const keys = Object.keys(measures);
-      const rows = [["profile", "rank", "scenario", "diet", "transit", "inputs", "model_hour", "elapsed_h", ...keys]];
+      const rows = [["profile", "rank", "scenario", "diet", "transit", "inputs", "food", "lactose_g",
+        "host_lactase_pct", "supplement", "bifido_response", "model_hour", "elapsed_h", ...keys]];
       for (const arm of this.arms) for (const r of arm.rows) {
+        const s = arm.serving;
         rows.push([this.profile, this.rank, arm.name, arm.diet, arm.transit, arm.branch.levels.join(" "),
+          s?.food ?? "", s?.grams ?? "", s?.lactase ?? "", s ? !!s.supplement : "", arm.branch.colon.bifidoResponse,
           r.hour, r.hour - this.start, ...keys.map(k => r[k])]);
       }
       return csv(rows);

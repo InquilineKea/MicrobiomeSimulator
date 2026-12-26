@@ -608,6 +608,7 @@
       ${model.sample ? `<p>${model.sample} &middot; ${model.rank}${model.catalog.present.length < species.length ? ` row ${s.row}` : ""}: <strong>${(s.raw * 100).toFixed(4)}%</strong> in the workbook. ${s.annotation}.</p>` : ""}
       ${s.added ? "<p>Classic addition. Its starting share and modeled roles are illustrative, not evidence of detection in any particular sample.</p>" : ""}
       ${tagList(tags)}
+      ${s.lactoseRole ? "<p>Lactose use is a model assumption for this representative, not a measured strain trait. Add a serving in Lab &gt; Dairy &amp; immunity.</p>" : ""}
       ${[["Primary resources", s.food], ["Cross-fed inputs", s.uses], ["Modeled products", s.makes]].map(([title, keys]) =>
         keys ? `<h2>${title}</h2><p>${names(keys)}</p>` : "").join("")}
       <p>${related.filter(l => l.kind === "feed").length} potential cross-feeding links and ${related.filter(l => l.kind === "compete").length} resource overlaps. These simplified roles can vary by strain.</p>
@@ -680,7 +681,10 @@
       <p>Biofilm unwraps the wall. Mint cells are active and lavender cells are resting. The bars show mucus stores. Rings mark secretion pulses and amber marks a patch shedding gel back into the lumen. These are occupancy estimates, not cell counts.</p>
       <p>Lower Cohesion to make portions easier to split during a surge. Raise it to favor merging. Follow tracks a leading fragment or merged portion. Next stool advances up to 72 hours to the next evacuation. The reservoir may release several portions together. Sample weights reflect each portion's own travel history.</p>
       <p>Meal tracker highlights dry residue from one meal. Feed &amp; trace starts one new carbon trace through fermentation, growth and clearance; this is separate from dry residue. The form scale is a water-only illustration.</p>
-      <p>Lab pauses the main clock. Sequencing saves simulated marker pairs and can collect automatically when the clock advances. Compare runs starts three independent copies with matched histories. Export lab tables before resetting; they are not stored in the main JSON export.</p>
+      <p>Lab pauses the main clock. Sequencing saves simulated marker pairs and can collect automatically when the clock advances. Compare runs starts three diet branches or four dairy branches with matched histories. Export lab tables before resetting; they are not stored in the main JSON export.</p>
+      <h2>Dairy &amp; immunity</h2>
+      <p>Serve once in Lab, then advance time to follow undigested lactose in Colon &gt; Gradients. Live yogurt starters help digest their own serving upstream. They do not seed a new population. Residual sugar can retain water, support fermentation and change gas clearance. Breath indices are not ppm or a diagnosis. ${cite("yogurt")}.</p>
+      <p>Local butyrate and a hypothetical bifidobacterial signal support regulatory activity. Barrier exposure drives inflammatory feedback. Treg, cytokine and junction readings are illustrative, not assays. The butyrate mechanism has experimental evidence in mice. ${cite("treg")}, ${cite("bifido")}.</p>
       <p>Watch next advances the same run to a reversal or surge in the selected segment. Light arrows follow downstream flow; gold arrows show backflow. The signed flow chart shows hourly averages, not the instantaneous movement inside each pocket.</p>
       <p>In Flow, point or tap between the centerline at the top and mucus below. Streaks trace passive particles. Pressure is relative to the downstream edge. Shear stress is a magnitude; elastic stress and shear rate are signed. Base viscosity is the shear-thinning fluid's low-stress limit before adding yield and memory. The readings are model indices, not measurements.</p>
       <p>Yield zones shows where the contents move together as a plug rather than sliding past one another. A plug can travel even though its internal shear rate is zero. Plug depth is the fraction of the center-to-wall distance at the probe. Elastic stress shows the stored part of the stress. It can oppose a push and cause brief recoil after release.</p>
@@ -721,11 +725,16 @@
 
   for (const name of Object.keys(roles)) $("role").add(option(name, name));
   const lab = new StudyView(model, advance);
+  $("open-dairy").onclick = () => {
+    play(false);
+    lab.mode("dairy");
+    go("lab");
+  };
   const reports = Assays.mount(() => model, pair => {
     play(false);
     lab.series.save(pair);
     $("series-message").textContent = `Saved the existing draw from ${pair.source} at hour ${pair.time}.`;
-    lab.mode(false);
+    lab.mode("samples");
     go("lab");
   });
   function browse(group = "") {
@@ -1078,7 +1087,7 @@
   $("export").onclick = () => {
     const world = new Habitat.Frame(model, 1);
     const snapshot = {
-      model: "MicrobiomeSimulator 3.3 | illustrative, not calibrated",
+      model: "MicrobiomeSimulator 3.4 | illustrative, not calibrated",
       profile: model.sample, rank: model.rank,
       startDiet: model.startDiet, reportedContext: model.sample === "Seed1337" ? "Vegetarian; high butyrate, very low TMAO (qualitative)" : null,
       tmaoDisplayScale: model.system.tmaoSignal,

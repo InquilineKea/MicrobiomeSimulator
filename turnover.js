@@ -9,9 +9,10 @@ const Turnover = (() => {
   const currents = typeof module === "undefined" ? Currents : require("./currents.js");
   const contents = typeof module === "undefined" ? Digesta : require("./digesta.js");
   const chamber = typeof module === "undefined" ? Haustra : require("./haustra.js");
+  const dairy = typeof module === "undefined" ? Dairy : require("./dairy.js");
   const {Budget, Transport, fraction, monod} = core;
   const {max, min, exp, sin, PI} = Math;
-  const electrons = {f: 4, s: 4, g: 4, m: 4, p: 4.2, x: 4, a: 4, l: 4, u: 3.5, r: 14 / 3, b: 5, e: 6, t: 2, c: 0};
+  const electrons = {f: 4, s: 4, g: 4, v: 4, m: 4, p: 4.2, x: 4, a: 4, l: 4, u: 3.5, r: 14 / 3, b: 5, e: 6, t: 2, c: 0};
   const keys = Object.keys(electrons);
   const count = 4, width = count + 2, size = 4 * width;
   const fields = () => new Float64Array(size);
@@ -179,7 +180,10 @@ const Turnover = (() => {
         // Unassigned source rows use a shared background pool, never a
         // fabricated strain-specific pathway.
         const products = [...s.makes].filter(k => productKeys.includes(k));
+        const standardDiet = diet.filter(k => k !== "v");
         return {id: s.id, base: s.base, diet: diet.length ? diet : ["g", "p"],
+          standardDiet: standardDiet.length ? standardDiet : ["g", "p"],
+          lactoseRole: s.lactoseRole, adaptation: 0, bifido: /^Bifidobacterium\b/.test(s.name),
           products, mucus: s.food.includes("m"), location: 1 + s.id % count, intake: 0};
       });
       this.patches = Array.from({length: count}, (_, index) =>
@@ -319,6 +323,11 @@ const Turnover = (() => {
       const frac = (0.68 + 0.64 * monod(sum(this.pool.b), 7)) * integrity;
       const chem = this.model.chemistry;
       chem.renewal = 100 * level("m") * frac;
+      if (spatial?.upper.dairy.inflow) {
+        const lactose = spatial.upper.dairy.inflow * dairy.carbonPerGram * dt;
+        this.pool.v[width + 1] += lactose;
+        this.boundary("residual lactose", lactose, lactose * electrons.v);
+      }
       for (const k of Object.keys(inputs)) {
         const pulse = spatial ? 1 : 1 + 0.26 * sin(2 * PI * t / 24 + k.charCodeAt(0)) + 0.11 * sin(2 * PI * t / 11);
         const amount = inputs[k] * dt * level(k) * (k === "m" ? frac : pulse);
@@ -338,6 +347,57 @@ const Turnover = (() => {
       }
     }
 
+    ferment(a, i, rate, dt, site, ledger) {
+      const amount = this.pool.v[i];
+      if (!amount) return;
+      const uptake = amount * fraction(rate * (1 + 0.65 * a.adaptation) / (amount + 0.75), dt);
+      const grams = uptake / dairy.carbonPerGram;
+      this.pool.v[i] -= uptake;
+      ledger.fermented += grams;
+      site.fermented += grams;
+      const c = a.cell;
+      c.taken.v = (c.taken.v || 0) + uptake;
+      const growth = 0.18 * uptake;
+      c.growth += growth;
+      a.intake += growth;
+      // Partition the remaining C and reducing equivalents once. The regional
+      // fields receive activity indices, not a second harvest of the sugar.
+      const mixed = a.lactoseRole === "mixed";
+      const remaining = 4 * uptake - tissue * growth;
+      const acids = mixed ? 0.64 * uptake : remaining / 4;
+      const acetate = acids * (mixed ? 0.58 : a.lactoseRole === "bifido" ? 0.6 : 0);
+      const other = acids - acetate;
+      const co2 = uptake - growth - acids;
+      const hydrogen = mixed ? remaining - 4 * acetate - electrons.u * other : 0;
+      for (const [k, product, value] of [["a", "acetate", acetate],
+        mixed ? ["u", "succinate", other] : ["l", "lactate", other],
+        ["c", "co2", co2], ["h", "hydrogen", hydrogen]]) {
+        if (!value) continue;
+        this.pool[k][i] += value;
+        c.made[k] = (c.made[k] || 0) + value;
+        site.pool[product] += value * 0.24;
+      }
+    }
+
+    projectDairy(spatial) {
+      const nodes = spatial.nodes;
+      const signal = nodes.map(() => 0);
+      spatial.consumers = [];
+      for (const a of this.agents) {
+        const c = a.cell;
+        if (a.bifido) signal[a.location - 1] += c.made.a || 0;
+        if (!a.lactoseRole) continue;
+        const uptake = c.taken.v || 0;
+        a.adaptation += (monod(uptake, 0.05 * a.base) - a.adaptation) * fraction(uptake ? 0.12 : 0.025, 1);
+        if (uptake) spatial.consumers.push({id: a.id, grams: uptake / dairy.carbonPerGram, adaptation: a.adaptation});
+      }
+      for (const s of nodes) {
+        const i = width + 1 + s.index;
+        s.lactose = (this.pool.v[i] + this.pool.v[i + width]) / dairy.carbonPerGram;
+        s.bifidoActivity = monod(signal[s.index], 0.055);
+      }
+    }
+
     consume(a, dt, lackFiber, spatial) {
       const {pool, origin, model} = this;
       const mass = model.mass[a.id];
@@ -352,10 +412,14 @@ const Turnover = (() => {
       for (let y = 1; y <= 2; y++) {
         const i = a.location + width * y;
         const contact = y === 1 ? (a.mucus ? 0.24 : 0.8) : (a.mucus ? 0.76 : 0.2);
-        const kinetics = activity * contact * 0.52 * mass / ((0.42 + relative) * a.diet.length);
+        const kinetics = activity * contact * 0.52 * mass / ((0.42 + relative) * a.standardDiet.length);
         const stress = 1 / (1 + 0.3 * this.amp + (this.bufferPH[i] - 6.6) ** 2);
+        if (a.lactoseRole && site && pool.v[i]) {
+          const rate = mass * contact * stress * activity * local.access(a.cell, "v") * 0.92;
+          this.ferment(a, i, rate, dt, site, spatial.upper.dairy);
+        }
         let substrate = 0, equivalents = 0, tracer = 0, mucin = 0, dietary = 0;
-        for (const k of a.diet) {
+        for (const k of a.standardDiet) {
           const amount = pool[k][i];
           if (!amount) continue;
           const preference = k === "m" ? 1 + 0.85 * lackFiber : 1;
@@ -424,10 +488,11 @@ const Turnover = (() => {
         const exit = i === width + count ? (this.outlet ?? this.velocity[i]) : 0;
         let carbon = 0, equivalents = 0;
         for (const k of keys) {
-          const clearance = k === "m" ? 0.072 : "abrlucte".includes(k) ? 0.22 : 0.054;
+          const clearance = k === "v" ? 0 : k === "m" ? 0.072 : "abrlucte".includes(k) ? 0.22 : 0.054;
           const portion = fraction(exit + clearance, dt);
           const lost = this.pool[k][i] * portion;
           this.pool[k][i] -= lost;
+          if (k === "v" && lost) this.model.colon.upper.dairy.passed += lost / dairy.carbonPerGram;
           if (this.carbonTrace) {
             const tag = this.carbonTrace.pool[k], cleared = tag[i] * portion;
             tag[i] -= cleared;
@@ -476,6 +541,7 @@ const Turnover = (() => {
       }
       if (spatial) {
         this.replaceDepartures();
+        for (const s of spatial.nodes) s.fermented = 0;
         for (const {cell} of this.agents) {
           cell.taken = {};
           cell.made = {};
@@ -530,6 +596,7 @@ const Turnover = (() => {
       }
       this.contacts = [];
       if (spatial) {
+        this.projectDairy(spatial);
         const stocks = this.patches.map((patch, index) => {
           const lumen = width + 1 + index, mucus = lumen + width;
           return {f: this.pool.f[lumen] + this.pool.f[mucus], s: this.pool.s[lumen] + this.pool.s[mucus]};

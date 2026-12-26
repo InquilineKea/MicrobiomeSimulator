@@ -5,7 +5,7 @@
 const Gradients = (() => {
   const motor = typeof module === "undefined" ? Motility : require("./motility.js");
   const {W, H} = motor, N = W * H;
-  const keys = [..."fsgpmxalurbet"];
+  const keys = [..."fsgvpmxalurbet"];
   const clamp = (n, hi = 1) => Math.max(0, Math.min(hi, n));
   const sat = n => n / (1 + n);
   const field = () => new Float64Array(N);
@@ -158,7 +158,7 @@ const Gradients = (() => {
           continue;
         }
         const fixed = key === "m";
-        const source = fixed ? wall : "fsgp".includes(key) ? inlet : null;
+        const source = fixed ? wall : "fsgvp".includes(key) ? inlet : null;
         // Rebase onto the new geometric volumes before reconciliation.
         // Diffusive fluxes exchange concentration, not bin inventory.
         for (let i = 0; i < N; i++) tmp[i] = fixed ? grid[i] : grid[i] / Math.max(1e-10, carried[i]);

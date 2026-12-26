@@ -58,7 +58,9 @@ const Individuals = (() => {
       const amount = field.grids[k][i] * field.volume.length / (k === "m" ? 1 : field.volume[i]);
       food += amount / (amount + 0.65);
     }
-    cell.life.food = food / cell.diet.length;
+    // A missing optional dairy pulse does not dilute the usual food signal.
+    const ordinary = cell.diet.length - Number(cell.diet.includes("v"));
+    cell.life.food = Math.min(1, food / Math.max(1, ordinary));
     if (cell.life.dormant) cell.steering = false;
   }
 

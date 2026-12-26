@@ -9,6 +9,10 @@ globalThis.ColonView = (() => {
   const sum = a => a.reduce((s, v) => s + v, 0);
   const trends = {
     host: [["inner", "Inner mucus"], ["outer", "Outer mucus"], ["inflammation", "Inflammation"]],
+    regulation: [["treg", "Treg"], ["il10", "IL-10"], ["junction", "Junction integrity"]],
+    cytokines: [["tnf", "TNF-alpha"], ["il1", "IL-1 beta"], ["il6", "IL-6"]],
+    dairy: [["lactose", "Lactose (g)"], ["fermented", "Fermented (g in last hour)"]],
+    gases: [["hydrogen", "Hydrogen"], ["co2", "Carbon dioxide"], ["methane", "Methane"]],
     scfa: [["butyrate", "Butyrate"], ["acetate", "Acetate"], ["propionate", "Propionate"]],
     biomass: [["mobile", "Lumen"], ["attached", "Attached"], ["resting", "Dormant"]],
     flow: [["flow", "Net flow / h"]],
@@ -31,6 +35,8 @@ globalThis.ColonView = (() => {
     erosion: "Mucin use", absorption: "SCFA absorption", oxidative: "Oxidative fuel use",
     oxygen: "Luminal oxygen", nitrate: "Nitrate", inflammation: "Inflammation signal",
     permeability: "Permeability", amp: "AMP signal", iga: "Secretory IgA", ros: "ROS signal",
+    treg: "Treg", il10: "IL-10", junction: "Junction integrity", tnf: "TNF-alpha", il1: "IL-1 beta", il6: "IL-6",
+    osmotic: "Osmotic load", distension: "Distension",
     resistance: "Bile resistance proxy", water: "Water removed / h"
   };
   const colors = ["#53e7c1", "#7abaff", "#ff8998"];
@@ -439,7 +445,8 @@ globalThis.ColonView = (() => {
         ["Inflammation", pct(s.inflammation)], ["Permeability", pct(s.permeability)]]
         .map(([k, v]) => `<div>${k}<strong>${v}</strong></div>`).join("");
       const a = f.inflow;
-      $("inflow").innerHTML = row("Resistant fiber & starch", (a.pectin + a.inulin + a.starch).toFixed(3))
+      $("inflow").innerHTML = row("Lactose to colon", `${f.dairy.inflow.toFixed(2)} g`)
+        + row("Resistant fiber & starch", (a.pectin + a.inulin + a.starch).toFixed(3))
         + row("Residual peptides", a.peptides.toFixed(3)) + row("Primary bile", a.primaryBile.toFixed(3));
       $("exposure").textContent = m.lastPulse === null ? "Fictional exposure, not a drug dose."
         : `${f.spectrum} +${m.hour - m.lastPulse} h \u00b7 exposure ${pct(f.exposure)} \u00b7 ${f.richness} taxa`;
@@ -448,7 +455,8 @@ globalThis.ColonView = (() => {
       $("guild-readings").innerHTML = guilds.map((g, i) =>
         `<div class="guild-row" title="${g.description}">${row(g.name, `${number(s.mobile[i])} / ${number(s.resident[i])}`)}
         <div style="--color:${g.color}"><b style="width:${100 * s.mobile[i] / (sum(s.mobile) + sum(s.resident) || 1)}%"></b><b style="width:${100 * s.resident[i] / (sum(s.mobile) + sum(s.resident) || 1)}%"></b></div></div>`).join("");
-      $("chemical-readings").innerHTML = Object.entries(chemicals).map(([k, name]) => row(name, s.pool[k].toFixed(3))).join("");
+      $("chemical-readings").innerHTML = row("Lactose (g)", s.lactose.toFixed(3)) +
+        Object.entries(chemicals).map(([k, name]) => row(name, s.pool[k].toFixed(3))).join("");
       $("host-readings").innerHTML = Object.entries(host).map(([k, name]) => row(name, (s[k] ?? s.pool[k]).toFixed(3))).join("");
       this.draw(time);
       history(m, this.index);

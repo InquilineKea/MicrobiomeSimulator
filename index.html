@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="habitat.css">
   <script defer src="Seed1337.js"></script>
   <script defer src="multiscale.js"></script>
+  <script defer src="dairy.js"></script>
   <script defer src="motility.js"></script>
   <script defer src="digesta.js"></script>
   <script defer src="haustra.js"></script>
@@ -37,6 +38,7 @@
   <script defer src="contact-view.js"></script>
   <script defer src="assays.js"></script>
   <script defer src="study.js"></script>
+  <script defer src="dairy-view.js"></script>
   <script defer src="study-view.js"></script>
   <script defer src="interface.js"></script>
 </head>
@@ -238,6 +240,10 @@
           <div class="row"><h2><i data-icon="pulse"></i>Segment history</h2>
             <select id="trace" aria-label="Local trend">
               <option value="host">Barrier &amp; inflammation</option>
+              <option value="regulation">Treg, IL-10 &amp; junctions</option>
+              <option value="cytokines">Inflammatory signals</option>
+              <option value="dairy">Lactose &amp; fermentation</option>
+              <option value="gases">Dissolved gases</option>
               <option value="scfa">Short-chain fatty acids</option>
               <option value="biomass">Lumen &amp; mucus occupancy</option>
               <option value="flow">Signed flow</option>
@@ -260,7 +266,10 @@
         </div>
         <select id="colon-diet" aria-label="Scheduled diet"></select>
         <div id="meal-slots"></div>
-        <button id="feed" class="outline">Feed now<i data-icon="plus"></i></button>
+        <div class="meal-actions">
+          <button id="feed" class="outline">Feed now<i data-icon="plus"></i></button>
+          <button id="open-dairy" class="outline">Dairy &amp; immunity<i data-icon="right"></i></button>
+        </div>
         <p id="meal-note"></p>
         <div class="row"><h2>Upper GI inflow</h2><small>Last hour</small></div>
         <div id="inflow"></div>
@@ -289,13 +298,14 @@
         <section><h2>Local chemistry</h2><p>Substrates, products and gases</p><div id="chemical-readings"></div></section>
         <section><h2>Host response</h2><p>Barrier, defenses and epithelial metabolism</p><div id="host-readings"></div></section>
       </div>
-      <p class="colon-foot">Select a segment to inspect its mucosal patch. Except for modeled pH and the clock, values are illustrative indices, not clinical measurements. <button class="link" id="colon-guide">How the model works</button></p>
+      <p class="colon-foot">Select a segment to inspect its mucosal patch. Values are illustrative model outputs, not clinical measurements. <button class="link" id="colon-guide">How the model works</button></p>
     </section>
     <section id="lab" hidden aria-label="Longitudinal samples and matched experiments">
       <div class="row study-head">
         <div><h1>Experiment lab</h1><p id="lab-run"></p></div>
         <div class="segmented" role="group" aria-label="Lab view">
           <button id="lab-samples" aria-pressed="true">Sequencing</button>
+          <button id="lab-dairy" aria-pressed="false">Dairy &amp; immunity</button>
           <button id="lab-runs" aria-pressed="false">Compare runs</button>
         </div>
       </div>
@@ -338,10 +348,82 @@
           <small>Simulated pairs only. Workbook and local reports stay separate. Samples last for this run in this tab. Export before resetting.</small>
         </div>
       </section>
+      <section id="dairy-panel" hidden aria-label="Dairy digestion, fermentation and host immunity">
+        <div class="dairy-grid">
+          <section class="study-block dairy-input">
+            <h2>One dairy serving</h2>
+            <p>Change the main run. The regular meal schedule continues separately.</p>
+            <label>Food<select id="dairy-food"></select></label>
+            <label class="knob"><span class="row">Lactose <output for="dairy-dose"></output></span>
+              <input type="range" min="0" max="40" step="0.5" value="12" id="dairy-dose" aria-label="Lactose in grams"></label>
+            <label class="knob"><span class="row">Host lactase <output for="dairy-lactase"></output></span>
+              <input type="range" min="0" max="100" value="10" id="dairy-lactase" aria-label="Lactase activity"></label>
+            <label><input type="checkbox" id="dairy-extra"> Add lactase to this serving</label>
+            <button class="primary" id="dairy-serve">Serve &amp; advance 1 h</button>
+            <div class="study-actions">
+              <button class="outline" id="dairy-step">+1 h</button>
+              <button class="outline" id="dairy-six">+6 h</button>
+              <button class="outline" id="dairy-day">+24 h</button>
+            </div>
+            <p id="dairy-last" role="status"></p>
+            <small>Only lactose and starter activity are modeled. Serving sizes and digestion fractions are examples, not nutrition estimates.</small>
+          </section>
+          <section class="study-block dairy-path">
+            <div class="row"><h2>Where did the lactose go?</h2><strong id="dairy-total"></strong></div>
+            <div id="dairy-balance"></div>
+            <p id="dairy-split"></p>
+            <div class="row"><h2>Last 24 hours</h2>
+              <select id="dairy-metric" aria-label="Dairy history">
+                <option value="sugar">Lactose &amp; fermentation</option>
+                <option value="gas">Virtual breath test</option>
+                <option value="acid">Fermentation products</option>
+                <option value="load">Water &amp; distension</option>
+                <option value="host">Immune regulation</option>
+                <option value="innate">Inflammatory signals</option>
+              </select>
+            </div>
+            <div id="dairy-key"></div>
+            <canvas id="dairy-plot" role="img" aria-label="Hourly history on the main simulation clock"></canvas>
+            <p id="dairy-caption"></p>
+            <button class="link" id="dairy-compare">Compare milk, lactose-free milk &amp; live yogurt<i data-icon="right"></i></button>
+          </section>
+        </div>
+        <section class="study-block">
+          <div class="row"><h2>Through the colon</h2><a class="link" href="#colon">Return to the colon<i data-icon="right"></i></a></div>
+          <div id="dairy-regions"></div>
+          <div class="study-values" id="dairy-gases"></div>
+          <p>Breath indices reflect gas clearance from all food, not ppm. Malabsorption can retain water and produce gas without causing symptoms. Distension is not a pain or intolerance diagnosis.</p>
+        </section>
+        <div class="dairy-pair">
+          <section class="study-block">
+            <h2>Who used lactose?</h2>
+            <p>Resident uptake over the last hour. Adaptation builds with uptake and fades without it. Traits are illustrative, not inferred from sequencing.</p>
+            <div id="dairy-consumers"></div>
+            <h2>Live yogurt starters</h2>
+            <p>Enzyme activity in transit with the yogurt. Neither starter adds permanent residents or sequencing reads.</p>
+            <div id="dairy-starters"></div>
+          </section>
+          <section class="study-block">
+            <div class="row"><h2>Host response</h2><select id="immune-region" aria-label="Immune region"></select></div>
+            <p>Butyrate and a hypothetical signal from active bifidobacteria support regulatory T cell (Treg) and IL-10 signals. Barrier exposure drives the opposing response.</p>
+            <label><input id="bifido-response" type="checkbox" checked> Include bifidobacterial signaling</label>
+            <p>Off removes only this proposed signal from the next hour. Fermentation continues. All readings are illustrative indices.</p>
+            <div id="immune-readings"></div>
+          </section>
+        </div>
+        <section class="study-block" id="age-note">
+          <h2>What did centenarian studies find?</h2>
+          <p>The <a href="https://doi.org/10.1016/j.xcrm.2025.102368" target="_blank" rel="noreferrer">M116 case study</a> reported high relative abundances of <i>Bifidobacterium</i> and <i>Faecalibacterium</i> at age 116. These are genera, not unique longevity strains. The study cannot show that yogurt caused the pattern or prolonged life.</p>
+          <div id="age-genera" class="study-values"></div>
+          <p>A <a href="https://doi.org/10.1038/s41586-021-03832-5" target="_blank" rel="noreferrer">separate Japanese cohort</a> linked certain Odoribacteraceae strains to unusual secondary bile acids such as isoalloLCA. Classic includes <i>Odoribacter splanchnicus</i>, not a confirmed study isolate. No individual centenarian profile, isoalloLCA pathway or lifespan prediction is modeled.</p>
+        </section>
+      </section>
       <section id="comparison-panel" hidden>
         <div class="row">
           <h2>Matched scenarios</h2>
           <div class="study-actions">
+            <select id="trial-kind" aria-label="Experiment"><option value="diet">Diet &amp; transit</option><option value="dairy">Dairy challenge</option></select>
+            <label id="trial-dose-label" hidden>Matched lactose <select id="trial-dose" aria-label="Matched lactose"></select></label>
             <select id="trial-length" aria-label="Duration"><option value="24">24 hours</option><option value="168" selected>7 days</option><option value="720">30 days</option></select>
             <button class="primary" id="trial-start">Start comparison</button>
             <button class="outline" id="trial-pause" disabled>Pause</button>
@@ -353,9 +435,9 @@
         <div class="study-block">
           <div class="row"><h2>Trajectories</h2><select id="trial-metric" aria-label="Comparison metric"></select></div>
           <p id="trial-status" role="status"></p>
-          <canvas id="trial-plot" aria-label="Three trajectories on a common scale"></canvas>
+          <canvas id="trial-plot" aria-label="Scenario trajectories on a common scale"></canvas>
           <label class="study-scrub">Inspect hour<input type="range" min="0" max="1" value="0" id="trial-hour" disabled><output id="trial-time"></output></label>
-          <small>One clock for all three scenarios. Slider playback does not run the models again. Indices are educational, not clinical predictions.</small>
+          <small>One clock for all scenarios. Slider playback does not run the models again. Indices are educational, not clinical predictions.</small>
         </div>
       </section>
     </section>

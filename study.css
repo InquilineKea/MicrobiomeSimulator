@@ -124,3 +124,57 @@ main:has(#lab:not([hidden])) aside { display: none; }
   header nav { gap: 2px; }
   header nav a { font-size: 10px; padding: 0; }
 }
+
+#open-dairy { width: 100%; margin-top: 8px; color: #ffd390; border-color: #5c4934; background: #30271e; }
+.meal-actions { min-width: 0; }
+.study-head .segmented { flex-wrap: wrap; }
+#dairy-panel { --amber: #f8bd71; }
+.dairy-grid, .dairy-pair { display: grid; gap: 20px; grid-template-columns: minmax(270px, 0.8fr) minmax(0, 2fr); }
+.dairy-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#dairy-panel .study-block { min-width: 0; }
+.dairy-grid > .study-block { margin-top: 0; }
+#dairy-panel .dairy-input {
+  background: radial-gradient(ellipse at top right, #65502f3d, transparent 65%), #141d26;
+  border-top-color: #8b7044;
+}
+#dairy-panel label, #trial-dose-label { display: block; margin: 14px 0; font-size: 13px; color: #c5d6e1; }
+#dairy-panel #dairy-food { display: block; width: 100%; margin-top: 6px; }
+#dairy-serve { margin: 18px 0 10px; width: 100%; }
+.dairy-input .study-actions { gap: 8px; }
+.dairy-input .outline { flex: 1; min-width: 0; }
+#dairy-total { color: var(--amber); }
+#dairy-balance > div:first-child { display: flex; background: #263749; border-radius: 4px; height: 10px; margin-top: 22px; overflow: hidden; }
+#dairy-panel #dairy-balance .study-values { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding-bottom: 4px; }
+#dairy-panel .study-values b { font-size: 15px; }
+#dairy-panel #dairy-split { margin-bottom: 24px; }
+#dairy-key { display: flex; gap: 6px 20px; flex-wrap: wrap; margin: 14px 0 5px; font-size: 12px; }
+#dairy-key b, .dairy-bar b { font: 12px var(--mono); }
+#dairy-plot { width: 100%; display: block; height: clamp(165px, 22vh, 260px); }
+#dairy-compare { text-align: left; }
+#dairy-regions { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 16px 0; }
+#dairy-regions > div { padding: 0 13px 5px; background: #0b151e; border: 1px solid var(--line); border-radius: 8px; }
+.dairy-bar {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; font-size: 13px;
+  margin-top: 11px; padding-bottom: 6px; gap: 3px 8px;
+  background: linear-gradient(to right, var(--ink-bar) var(--amount), #263949 var(--amount)) no-repeat bottom left / 100% 3px;
+}
+.dairy-bar b { color: var(--ink-bar); }
+#dairy-consumers { margin-bottom: 24px; max-height: 235px; overflow-y: auto; padding-right: 6px; }
+#age-note a { display: inline; color: var(--mint); text-decoration: underline; }
+#age-genera { max-width: 620px; }
+#trial-arms.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
+#trial-dose-label { margin: 0; }
+.arm-food { color: var(--arm); font-size: 13px; }
+@media (max-width: 1110px) {
+  #dairy-regions, #trial-arms.four { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 830px) {
+  .dairy-grid, .dairy-pair { grid-template-columns: minmax(0,1fr); }
+  .dairy-pair { gap: 0; }
+}
+@media (max-width: 610px) {
+  #dairy-panel #dairy-balance .study-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #dairy-regions, #trial-arms.four { grid-template-columns: minmax(0,1fr); }
+  .study-head .segmented { width: 100%; }
+  .study-head .segmented button { flex: 1; }
+}

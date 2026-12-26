@@ -3,6 +3,7 @@
 // The same resource vocabulary drives the simulation, graph, and species cards.
 globalThis.Gut = (() => {
   const { System } = typeof module === "undefined" ? Turnover : require("./turnover.js");
+  const dairy = typeof module === "undefined" ? Dairy : require("./dairy.js");
   const groups = [
     ["Firmicutes", "Bacillota", "#43e8bb", 41],
     ["Bacteroidetes", "Bacteroidota", "#5babff", 32],
@@ -13,7 +14,7 @@ globalThis.Gut = (() => {
   ].map(([name, modern, color, weight]) => ({ name, modern, color, weight }));
   const resources = {
     f: "Dietary fiber", s: "Resistant starch", p: "Protein", m: "Mucin",
-    g: "Simple sugars", h: "Hydrogen", a: "Acetate", l: "Lactate",
+    g: "Simple sugars", v: "Lactose", h: "Hydrogen", a: "Acetate", l: "Lactate",
     u: "Succinate", x: "Glycan fragments", b: "Butyrate", r: "Propionate",
     d: "Sulfide", e: "Ethanol", t: "Formate", o: "Oxalate",
     i: "Isethionate", k: "Sulfate", c: "Carbon dioxide",
@@ -40,7 +41,7 @@ globalThis.Gut = (() => {
     "Mediterranean": "Legumes, whole grains, vegetables, olive oil and fish",
     "Western": "Refined grains, added sugars and processed meats",
     "Keto": "Eggs, fish, oils and low-starch vegetables",
-    "Vegetarian": "Beans, grains, vegetables and dairy",
+    "Vegetarian": "Beans, grains and vegetables; add dairy separately",
     "Fasting": "No new dietary inputs; host mucin remains",
     "Carnivore": "Red meat and eggs, without plant fiber",
     "High fiber / butyrate": "Legumes, oats and cooled potatoes support fermentation",
@@ -226,6 +227,8 @@ globalThis.Gut = (() => {
     "Starch users": s => s.food.includes("s"),
     "Butyrate producers": s => s.makes.includes("b"),
     "Lactate users": s => s.uses.includes("l"),
+    "Lactose users": s => !!s.lactoseRole,
+    "Yogurt starter": s => dairy.starters.includes(s.name),
     "Propionate producers": s => s.makes.includes("r"),
     "Succinate users": s => s.uses.includes("u"),
     "Hydrogen users": s => s.uses.includes("h")
@@ -235,6 +238,10 @@ globalThis.Gut = (() => {
     mucus: ["Belzer et al., 2017", "Microbial metabolic networks at the mucus layer", "10.1128/mbio.00770-17"],
     starch: ["Ze et al., 2012", "R. bromii and resistant starch degradation", "10.1038/ismej.2012.4"],
     bifido: ["Belenguer et al., 2006", "Two routes of metabolic cross-feeding", "10.1128/aem.72.5.3593-3599.2006"],
+    yogurt: ["EFSA, 2010", "Live yoghurt cultures and improved lactose digestion", "10.2903/j.efsa.2010.1763"],
+    treg: ["Furusawa et al., 2013", "Butyrate and colonic regulatory T cells in mice", "10.1038/nature12721"],
+    m116: ["M116 study, 2025", "The multiomics blueprint of the individual with the most extreme lifespan", "10.1016/j.xcrm.2025.102368"],
+    bileAging: ["Sato et al., 2021", "Bile acid pathways in a Japanese centenarian cohort", "10.1038/s41586-021-03832-5"],
     cross: ["Culp & Goodman, 2023", "Cross-feeding in the gut microbiome", "10.1016/j.chom.2023.03.016"],
     contact: ["Wexler et al., 2016", "Contact-dependent competition in gut symbionts", "10.1073/pnas.1525637113"],
     acids: ["Louis & Flint, 2017", "Formation of propionate and butyrate", "10.1111/1462-2920.13589"],
@@ -262,6 +269,10 @@ globalThis.Gut = (() => {
   };
   const common = (a, b) => [...a].filter(c => b.includes(c)).join("");
   function catalog(taxa) {
+    for (const s of taxa) {
+      s.lactoseRole = dairy.role(s.name);
+      s.food = s.food.replace("v", "") + (s.lactoseRole ? "v" : "");
+    }
     const links = [];
     const neighbors = taxa.map(() => []);
     const present = taxa.filter(s => s.base > 0);
@@ -403,6 +414,9 @@ globalThis.Gut = (() => {
         ...this.colon.snapshot(), ...this.chemistry, ...summarize(this.mass, this.catalog.species) };
       this.history.push(this.current);
       if (this.history.length > 169) this.history.shift();
+    }
+    serveDairy(settings) {
+      dairy.serve(this.colon.upper, this.hour, settings);
     }
     step(disrupt = false) {
       const t = ++this.hour;

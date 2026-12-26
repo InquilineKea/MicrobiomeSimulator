@@ -97,10 +97,11 @@ globalThis.StudyView = (() => {
 
   class Trials {
     constructor() {
-      this.cards = ["A", "B", "C"].map((name, i) => {
+      this.cards = ["A", "B", "C", "D"].map((name, i) => {
         const card = document.createElement("article");
         card.style.setProperty("--arm", colors[i]);
         card.innerHTML = `<h2>Scenario ${name}</h2>
+          <div class="arm-food"></div>
           <label>Diet<select aria-label="Scenario ${name} diet"></select></label>
           <label>Transit<select aria-label="Scenario ${name} transit"></select></label>
           <div class="arm-results"></div>`;
@@ -108,8 +109,11 @@ globalThis.StudyView = (() => {
         for (const key of ["Current inputs", ...Object.keys(Gut.presets)]) diet.add(new Option(key, key));
         for (const key of Object.keys(Colon.transit)) transit.add(new Option(key, key));
         $("trial-arms").append(card);
-        return {diet, transit, results: card.querySelector(".arm-results")};
+        return {card, diet, transit, results: card.querySelector(".arm-results")};
       });
+      for (let g = 0.5; g <= 40; g += 0.5) $("trial-dose").add(new Option(`${g} g`, g));
+      $("trial-dose").onchange = () => this.configure(true, +$("trial-dose").value);
+      $("trial-kind").onchange = () => this.configure($("trial-kind").value === "dairy");
       for (const [k, name] of Object.entries(Study.measures)) $("trial-metric").add(new Option(name, k));
       $("trial-metric").onchange = $("trial-hour").oninput = () => this.draw();
       $("trial-start").onclick = () => this.start();
@@ -123,14 +127,35 @@ globalThis.StudyView = (() => {
       this.model = model;
       this.initialTransit = model.colon.transit;
       this.cards.forEach(({diet, transit}, i) => {
-        diet.value = ["Current inputs", "Mediterranean", "High fiber / butyrate"][i];
+        diet.value = ["Current inputs", "Mediterranean", "High fiber / butyrate", "Current inputs"][i];
         transit.value = model.colon.transit;
+      });
+      this.configure(false);
+    }
+    configure(dairy, grams = 12) {
+      this.toggle(false);
+      this.job = null;
+      this.servings = dairy ? Dairy.challenge(grams) : null;
+      $("trial-kind").value = dairy ? "dairy" : "diet";
+      $("trial-dose-label").hidden = !dairy;
+      $("trial-dose").value = grams;
+      $("trial-arms").classList.toggle("four", dairy);
+      $("trial-metric").value = dairy ? "stock" : "butyrate";
+      if (dairy) $("trial-length").value = "24";
+      this.cards.forEach(({card, diet, transit}, i) => {
+        card.hidden = i === 3 && !dairy;
+        diet.parentElement.hidden = transit.parentElement.hidden = dairy;
+        const food = card.querySelector(".arm-food"), s = this.servings?.[i];
+        food.hidden = !s;
+        food.textContent = s ? `${Dairy.foods[s.food][0]} / ${s.grams} g lactose / ${s.lactase}% lactase` : "";
       });
       this.draw();
     }
     start() {
       this.toggle(false);
-      const settings = this.cards.map(({diet, transit}) => ({diet: diet.value, transit: transit.value}));
+      const settings = this.servings ? this.servings.map(serving =>
+        ({diet: "Current inputs", transit: this.model.colon.transit, serving})) :
+        this.cards.slice(0, 3).map(({diet, transit}) => ({diet: diet.value, transit: transit.value}));
       this.job = new Study.Comparison(this.model, settings, +$("trial-length").value);
       $("trial-hour").value = 0;
       this.toggle(true);
@@ -167,6 +192,7 @@ globalThis.StudyView = (() => {
       $("trial-start").textContent = job ? "New comparison" : "Start comparison";
       $("trial-start").disabled = this.running;
       $("trial-length").disabled = this.running;
+      $("trial-kind").disabled = $("trial-dose").disabled = this.running;
       $("trial-download").disabled = !job;
       field.disabled = !job?.elapsed || this.running;
       field.max = job?.elapsed || 1;
@@ -182,7 +208,9 @@ globalThis.StudyView = (() => {
       $("trial-status").textContent = job ?
         `${done ? "Complete" : this.running ? "Running" : "Paused"} / ${job.elapsed} of ${job.hours} h / started at h${job.start}` :
         "Start to compare on a shared scale. A is the current input profile.";
-      $("trial-note").textContent = "Starts three copies at the same hour. The main run stays paused. " +
+      $("trial-note").textContent = this.servings ?
+        "Four copies of this run, one serving each without supplemental lactase. Same background meals, prior servings and transit. Compare B with D at equal lactose. C adds no lactose. Changing the setup clears this comparison." :
+        "Starts three copies at the same hour. Changing the experiment clears this comparison. " +
         (scheduled?.automatic && scheduled.schedule.some(h => h >= 0) ?
           "Pending meals are retained. Changes apply to future meals." :
           "Automatic meals are off. Enable a meal schedule in Colon to compare future diets.");
@@ -194,7 +222,8 @@ globalThis.StudyView = (() => {
         results.innerHTML = `<small>${arm.diet} / ${arm.transit} / h${row.hour}</small>
           <strong>${number(row[metric])}</strong> ${Study.measures[metric]}
           <p>${n ? `${delta > 0 ? "+" : ""}${number(delta)} vs A` : "Reference"}</p>
-          <div class="study-values">${["biomass", "diversity", "butyrate", "evacuations"].map(k =>
+          <div class="study-values">${(this.servings ? ["delivered", "fermented", "breathH", "distension"] :
+            ["biomass", "diversity", "butyrate", "evacuations"]).map(k =>
             `<span>${Study.measures[k]}<b>${row[k].toFixed(k === "evacuations" ? 0 : 2)}</b></span>`).join("")}</div>`;
       });
       const canvas = $("trial-plot"), w = canvas.clientWidth, h = canvas.clientHeight;
@@ -222,7 +251,7 @@ globalThis.StudyView = (() => {
       c.strokeStyle = "#d8ebfb88"; c.beginPath(); c.moveTo(x(i), 8); c.lineTo(x(i), h - 24); c.stroke();
       job.arms.forEach((arm, n) => {
         c.strokeStyle = c.fillStyle = colors[n];
-        c.setLineDash([[], [7, 3], [2, 3]][n]);
+        c.setLineDash([[], [7, 3], [2, 3], [10, 3, 2, 3]][n]);
         c.lineWidth = 2.3; c.beginPath();
         arm.rows.forEach((r, j) => c.lineTo(x(j), y(r[metric])));
         c.stroke();
@@ -234,6 +263,11 @@ globalThis.StudyView = (() => {
   return class Lab {
     constructor(model, advance) {
       this.trials = new Trials();
+      this.dairy = new DairyView(advance, grams => {
+        this.trials.configure(true, grams);
+        this.mode("compare");
+        this.trials.start();
+      });
       this.reset(model);
       Colon.regions.forEach((name, i) => $("series-region").add(new Option(name, i)));
       $("series-site").onchange = () => this.refresh();
@@ -260,15 +294,16 @@ globalThis.StudyView = (() => {
         const marker = $("series-marker").value;
         download(`series-${marker}-h${this.series.model.hour}`, this.series.export(marker));
       };
-      $("lab-samples").onclick = () => this.mode(false);
-      $("lab-runs").onclick = () => this.mode(true);
+      $("lab-samples").onclick = () => this.mode("samples");
+      $("lab-runs").onclick = () => this.mode("compare");
+      $("lab-dairy").onclick = () => this.mode("dairy");
     }
-    mode(compare) {
-      if (!compare && this.trials.running) this.trials.toggle(false);
-      $("series-panel").hidden = compare;
-      $("comparison-panel").hidden = !compare;
-      $("lab-samples").setAttribute("aria-pressed", String(!compare));
-      $("lab-runs").setAttribute("aria-pressed", String(compare));
+    mode(tab) {
+      if (tab !== "compare" && this.trials.running) this.trials.toggle(false);
+      for (const [key, section, button] of [["samples", "series", "samples"], ["compare", "comparison", "runs"], ["dairy", "dairy", "dairy"]]) {
+        $(`${section}-panel`).hidden = tab !== key;
+        $(`lab-${button}`).setAttribute("aria-pressed", String(tab === key));
+      }
       this.refresh();
     }
     settings() {
@@ -276,6 +311,7 @@ globalThis.StudyView = (() => {
     }
     reset(model) {
       this.trials.reset(model);
+      this.dairy.reset(model);
       this.series = new Study.Series(model);
       for (const id of ["series-ref", "series-inspect"]) $(id).replaceChildren();
       $("series-auto").value = "0";
@@ -286,6 +322,7 @@ globalThis.StudyView = (() => {
     refresh() {
       const {model, samples} = this.series;
       if (!$("comparison-panel").hidden) this.trials.draw();
+      if (!$("dairy-panel").hidden) this.dairy.draw();
       $("lab-run").textContent = `${model.sample || "Classic"} / ${model.rank} / main run paused at hour ${model.hour}`;
       const stool = $("series-site").value === "stool";
       $("series-location").hidden = stool;

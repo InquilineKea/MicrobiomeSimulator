@@ -6,6 +6,7 @@ globalThis.Colon = (() => {
   const motor = typeof module === "undefined" ? Motility : require("./motility.js");
   const contents = typeof module === "undefined" ? Digesta : require("./digesta.js");
   const chamber = typeof module === "undefined" ? Haustra : require("./haustra.js");
+  const dairy = typeof module === "undefined" ? Dairy : require("./dairy.js");
   const regions = ["Ascending", "Transverse", "Descending", "Sigmoid"];
   const guilds = [
     ["Fiber degraders", "#65b8ff", "Bacteroides, Prevotella, R. bromii"],
@@ -49,6 +50,7 @@ globalThis.Colon = (() => {
   class UpperGI {
     constructor() {
       this.stores = Array.from({ length: 3 }, emptyFeed);
+      this.dairy = dairy.empty();
       this.schedule = [8, 13, 19];
       this.automatic = true;
       this.pending = [];
@@ -65,6 +67,7 @@ globalThis.Colon = (() => {
     }
     begin(hour, levels) {
       this.inflow = emptyFeed();
+      this.dairy.inflow = 0;
       this.traceFraction = 0;
       if (this.automatic && this.schedule.includes(hour % 24)) this.add(levels);
       for (const settings of this.pending) {
@@ -91,6 +94,7 @@ globalThis.Colon = (() => {
     }
     release() {
       const delivered = emptyFeed();
+      dairy.release(this.dairy, DT);
       this.labels = {};
       // Fractions of each meal use the exact same three-stage transfer as
       // the feed pools. The dye never contributes additional substrate.
@@ -141,6 +145,9 @@ globalThis.Colon = (() => {
       resistance: sat(0.04, 0.045),
       inflammation: 0.02, inner: 1, outer: 1, permeability: 0.02, renewal: 1,
       iga: 0.1, amp: 0.1, ros: 0, oxidative: 0.75, erosion: 0, breach: 0,
+      treg: 0.2, il10: 0.1, tnf: 0.02, il6: 0.02, il1: 0.02, junction: 0.98, antigen: 0,
+      bifidoSignal: 0, bifidoActivity: 0, lactose: 0, fermented: 0, osmotic: 0, retainedWater: 0,
+      breathH: 0, breathM: 0, distension: 0,
       mobile: seed.map((n, g) => n * (1 - attachment[g])), resting: zeros(),
       resident: seed.map((n, g) => n * attachment[g]), flux: zeros(),
       pool: {
@@ -176,10 +183,19 @@ globalThis.Colon = (() => {
   function radial(s, supply, fallback, activity) {
     const p = s.pool;
     const fuel = sat(p.butyrate, 0.043);
+    // Lagged regulatory and innate signals. These are bounded proxies, not
+    // counts or cytokine concentrations. The barrier still responds locally.
+    s.treg = smooth(s.treg, 0.62 * fuel + 0.23 * s.bifidoSignal, 0.11);
+    s.il10 = smooth(s.il10, 0.75 * s.treg + 0.18 * s.bifidoSignal, 0.28);
+    const trigger = sat(s.antigen ** 2, 0.16 ** 2);
+    s.tnf = smooth(s.tnf, trigger * (1 - 0.22 * s.il10), 0.56);
+    s.il1 = smooth(s.il1, (0.74 * trigger + 0.26 * s.ros) * (1 - 0.17 * s.il10), 0.37);
+    s.il6 = smooth(s.il6, 0.46 * s.tnf + 0.54 * s.il1, 0.24);
+    s.junction = smooth(s.junction, clamp(0.93 + 0.07 * fuel + 0.06 * s.il10 - 0.44 * s.tnf - 0.22 * s.il1), 0.19);
     s.oxidative = fuel * (1 - 0.72 * s.inflammation);
     const protection = 0.18 + 0.82 * s.oxidative;
     const renewal = supply * (0.57 + 0.53 * fuel) * (1 - 0.35 * s.inflammation);
-    let exchange = 0, digested = 0;
+    let exchange = 0, digested = 0, exposure = 0;
     for (let x = 0; x < WIDTH; x++) {
       const site = s.patch[x], left = s.patch[(x + WIDTH - 1) % WIDTH], right = s.patch[(x + 1) % WIDTH];
       const o = site.oxygen;
@@ -206,10 +222,12 @@ globalThis.Colon = (() => {
       // Barrier exposure and inflammatory damage reinforce one another;
       // there is no discrete switch or forced "dysbiosis" flag.
       const damage = site.inflammation ** 3 / (0.36 ** 3 + site.inflammation ** 3);
-      site.permeability = clamp(0.016 + 0.8 * (1 - clamp(site.inner)) ** 2 + 0.46 * damage);
-      const antigen = site.permeability * (0.32 + 4.5 * s.mobile[6] + 0.38 * (1 - site.outer / 1.8));
+      site.permeability = clamp(0.016 + 0.8 * (1 - clamp(site.inner)) ** 2 + 0.36 * damage + 0.16 * (1 - s.junction));
+      const antigen = site.permeability * (0.32 + 4.5 * s.mobile[6] + 0.38 * (1 - site.outer / 1.8)) * (1 - 0.35 * s.iga);
+      exposure += antigen / WIDTH;
       const innate = sat(antigen ** 2, 0.16 ** 2);
-      site.inflammation = smooth(site.inflammation, innate, 0.135);
+      const drive = 0.62 * innate + 0.15 * s.tnf + 0.13 * s.il6 + 0.10 * s.il1;
+      site.inflammation = smooth(site.inflammation, drive * (1 - 0.21 * s.il10), 0.135);
     }
     for (const site of s.patch) [site.oxygen, site.next] = [site.next, site.oxygen];
     for (const key of ["inner", "outer", "permeability", "inflammation"]) s[key] = mean(s.patch, site => site[key]);
@@ -218,7 +236,8 @@ globalThis.Colon = (() => {
     s.erosion = digested;
     s.ros = 0.68 * s.inflammation;
     s.amp = 0.08 + 0.35 * s.inflammation;
-    s.iga = 0.12 + 0.24 * s.permeability;
+    s.antigen = exposure;
+    s.iga = smooth(s.iga, 0.12 + 0.24 * s.permeability + 0.06 * s.treg, 0.16);
     p.oxygen = clamp(p.oxygen + DT * (exchange + 0.045 * s.ros - 0.14 * p.oxygen));
     p.nitrate += DT * (0.062 * s.inflammation - 0.28 * p.nitrate);
     return digested * DT;
@@ -264,6 +283,9 @@ globalThis.Colon = (() => {
     }
     p.mucinOligo = Math.max(0, p.mucinOligo - tracer * flux[2]);
     p.mucinButyrate += 0.85 * tracer * flux[2];
+    // An alternative cross-feeding route does not require glycan fragments.
+    flux[2] += convert(p, 0.64 * capacity[2] * inhibition * sat(p.lactate, 0.1) * sat(p.acetate, 0.04),
+      {lactate: 1, acetate: 0.35}, {butyrate: 0.8, co2: 0.25, hydrogen: 0.22});
     for (const k of ["succinate", "lactate", "fucose"]) {
       flux[3] += convert(p, 1.65 * capacity[3] * p[k] / (p.succinate + p.lactate + p.fucose + 0.052),
         { [k]: 1 }, { propionate: 0.76, co2: 0.15 });
@@ -283,6 +305,9 @@ globalThis.Colon = (() => {
     s.flux = flux.map(x => x / DT);
     s.absorption = 0.29 * (p.acetate + p.propionate + p.butyrate);
     for (const k of ["acetate", "propionate", "butyrate", "mucinButyrate"]) p[k] *= 1 - DT * 0.29;
+    // Observe part of the existing dissolved gas clearance, without another sink.
+    s.breathH = smooth(s.breathH, 100 * 0.24 * p.hydrogen, 0.9);
+    s.breathM = smooth(s.breathM, 100 * 0.24 * p.methane, 0.9);
     for (const k of ["co2", "hydrogen", "methane", "sulfide", "precursors"]) p[k] *= 1 - DT * 0.24;
     const acidity = p.acetate + p.propionate + p.butyrate + 1.6 * p.lactate + 0.8 * p.succinate;
     s.ph = smooth(s.ph, 6.95 + s.index * 0.08 - 1.82 * sat(acidity, 0.25) + 0.4 * sat(p.ammonia, 0.15), 0.44);
@@ -324,6 +349,8 @@ globalThis.Colon = (() => {
   class Reactor {
     constructor(catalog, highButyrate = false) {
       this.upper = new UpperGI();
+      this.bifidoResponse = 1;
+      this.consumers = [];
       this.transit = "Normal";
       this.rheology = {...motor.defaults};
       this.spectrum = "Broad";
@@ -342,6 +369,7 @@ globalThis.Colon = (() => {
       this.generalistShare = total(generalists.map(s => s.base)) / (100 * this.seed[0] || 1);
       this.recentFiber = 1;
       this.nodes = regions.map((_, i) => segment(i, this.seed));
+      if (!this.hydrogenMix[0]) for (const s of this.nodes) s.pool.methane = 0;
       this.passage = new contents.Passage(this.nodes);
       this.gas = chamber.initialize(this.nodes, this.passage.portions);
       if (highButyrate) for (const s of this.nodes) s.pool.butyrate *= 1.6;
@@ -359,7 +387,11 @@ globalThis.Colon = (() => {
         this.spectrum = disrupt === "Narrow" ? "Narrow" : "Broad";
         this.exposure = 1;
       }
-      for (const s of this.nodes) s.motion = [];
+      for (const s of this.nodes) {
+        s.motion = [];
+        s.retainedWater = 0;
+        s.bifidoSignal = this.bifidoResponse * s.bifidoActivity;
+      }
       this.passage.exits = [];
       this.passage.arrivals = [];
       this.passage.events = [];
@@ -372,11 +404,17 @@ globalThis.Colon = (() => {
         const bolus = polymer(inflow) + inflow.peptides;
         let retained = 1;
         for (const s of this.nodes) {
-          const removed = retained * (0.245 - s.index * 0.022) / Math.sqrt(rate);
+          // Last completed turnover stocks drive this hour's fluid solve.
+          // Water spared here travels onward instead of being absorbed twice.
+          s.osmotic = sat(s.lactose, 1.8);
+          const potential = retained * (0.245 - s.index * 0.022) / Math.sqrt(rate);
+          const removed = potential * (1 - 0.83 * s.osmotic);
           retained -= removed;
-          s.water = removed * rate * (0.15 + Math.min(0.06, bolus * 0.38));
+          const load = rate * (0.15 + Math.min(0.06, bolus * 0.38));
+          s.water = removed * load;
+          s.retainedWater += DT * (potential - removed) * load;
           s.packing = this.passage.packing(s.index);
-          const f = motor.drive(hour - 1 + step * DT, s, retained, rate, bolus,
+          const f = motor.drive(hour - 1 + step * DT, s, retained, rate * (1 + 0.32 * s.osmotic), bolus,
             {...this.rheology, previous: s.memory});
           s.motion.push(f);
         }
@@ -406,6 +444,7 @@ globalThis.Colon = (() => {
       }
       for (const s of this.nodes) {
         s.flow = mean(s.motion, f => f.discharge);
+        s.distension = sat(s.space.bubbles + s.space.retained + 3 * s.retainedWater, 0.08);
         s.pressureDrop = mean(s.motion, f => f.pressureDrop);
         s.peakShear = Math.max(...s.motion.map(f => f.peakShear));
         s.plug = mean(s.motion, f => mean(f.plug.subarray(0, motor.W), n => n));
@@ -426,6 +465,9 @@ globalThis.Colon = (() => {
         mobile: total(s.mobile), attached: total(s.resident), resting: total(s.resting),
         inner: s.inner, outer: s.outer, breach: s.breach, permeability: s.permeability,
         inflammation: s.inflammation, oxidative: s.oxidative, erosion: s.erosion,
+        treg: s.treg, il10: s.il10, tnf: s.tnf, il6: s.il6, il1: s.il1, antigen: s.antigen,
+        junction: s.junction, bifidoSignal: s.bifidoSignal, lactose: s.lactose, fermented: s.fermented,
+        osmotic: s.osmotic, retainedWater: s.retainedWater, distension: s.distension, breathH: s.breathH, breathM: s.breathM,
         amp: s.amp, iga: s.iga, ros: s.ros, ...s.pool
       }));
       const avg = k => mean(nodes, s => s[k]);
@@ -436,6 +478,7 @@ globalThis.Colon = (() => {
         splits: this.passage.splits, joins: this.passage.joins, cohesion: this.passage.cohesion,
         transit: this.transit, spectrum: this.spectrum, exposure: this.exposure,
         inflow: { ...this.upper.inflow }, lastMeal: this.upper.lastMeal,
+        dairy: dairy.snapshot(this.upper.dairy, nodes, this.consumers), bifidoResponse: this.bifidoResponse,
         inner: avg("inner"), outer: avg("outer"), inflammation: avg("inflammation"),
         oxygen: avg("oxygen"), barrierLoss: avg("breach")
       };

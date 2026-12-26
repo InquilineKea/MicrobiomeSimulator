@@ -144,7 +144,7 @@ globalThis.GradientView = (() => {
         for (let i = 0; i < N; i++) values[i] = Gradients.pressureAt(grids, i, volume);
         return values;
       }
-      const fields = key === "food" ? "fsgp" : key === "shared" ? "xalu" : key;
+      const fields = key === "food" ? "fsgvp" : key === "shared" ? "xalu" : key;
       let mean = 0;
       for (const k of fields) {
         for (let i = 0; i < N; i++) {

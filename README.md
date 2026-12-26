@@ -105,7 +105,84 @@ of the button press. Library depth applies independently to each marker.
   saves a long table for one marker, not a single-sample import file. Export
   each marker before reloading or resetting. Keep all exports private.
 
+### Lab > Dairy & immunity
+
+Open **Dairy & immunity** from the Colon meal controls or Lab. Start with
+milk, 12 g lactose and 10% lactase. **Serve & advance 1 h**, then **+6 h**.
+Look for lactose arriving in the ascending colon, local fermentation, water
+retention and gas clearance. Switch to **Virtual breath test**. Return to
+**Colon > Gradients > Lactose** for the same stock on the moving grid, or
+filter **Species > Live > Lactose users**. The segment history also shows
+regulatory signals, inflammatory signals and dissolved gases.
+
+- Dairy is a discrete addition, even with scheduled meals off. It does not
+  replace the background diet. Milk, live or heat-treated yogurt, ice cream,
+  aged cheese and lactose-free milk are examples, not nutritional analyses.
+  Only lactose and starter activity are varied, not fat, protein, liquid
+  volume, allergy or the rest of a food. The zero-lactose control adds no
+  substrate. Serving grams are scenario inputs, not recommended amounts.
+- Each serving travels through three upper-GI stores. At the second transfer
+  the host fraction is digested and assumed absorbed; a supplement removes
+  80% of the remainder. For live yogurt only, the illustrative enzyme
+  contributions of *Streptococcus thermophilus* and *Lactobacillus delbrueckii*
+  subsp. *bulgaricus* remove 36% and 27% of what remains in sequence. Changing
+  controls affects future servings only. Neither starter is seeded by a meal.
+  Classic also has a resident *S. thermophilus* representative independent of
+  this transient activity; *bulgaricus* is food-associated only.
+- Ingested grams equal upstream residual + digested + current colon stock +
+  fermented + unfermented outlet loss. Only the undigested inflow enters
+  turnover (`v`, 0.65 model carbon units per gram). It moves between eight
+  volumes and leaves by uptake or outflow, not a second generic sugar pool.
+  Lactose has its own balance, not the dry-residue or ordinary meal tracer.
+  Selected bacterial representatives compete for it locally. Uptake can
+  temporarily raise their subsequent capacity. Abundance alone does not
+  establish a lactase gene or strain phenotype. Genus-only roles are proxies.
+- Uptake supports biomass, acetate/lactate or mixed fermentation, with
+  carbon and reducing equivalents accounted for. Products also inform
+  regional activity indices, not a second carbon inventory. Lactate and
+  acetate can feed butyrate production. The previous hour's residual sugar
+  reduces water absorption, affecting flow, pore drainage and stool hydration.
+  Gas pockets follow the usual dissolution/transfer and venting model.
+  Smoothed hydrogen and methane clearance represents **all** fermentation,
+  not just dairy. Methane requires a represented methanogen. These are
+  indices, not ppm. Distension combines retained water and gas, not pain.
+  Malabsorption does not imply symptoms or inflammation.
+- Host signals depend on local barrier exposure, the previous hour's
+  bifidobacterial acetate output and regional butyrate. Treg and IL-10
+  proxies moderate inflammation. TNF-alpha, IL-1 beta, IL-6, junction
+  integrity and secretory IgA feed back on exposure and barrier status.
+  Disable **Include bifidobacterial signaling** to remove just the proposed
+  extra regulatory input, not acetate production or cross-feeding. This
+  is a hypothesis, not a benefit assigned to every strain. No immune cells
+  or measured cytokine concentrations are simulated.
+
+All coefficients and timescales are illustrative. Background:
+[NIDDK on malabsorption](https://www.niddk.nih.gov/health-information/digestive-diseases/lactose-intolerance/symptoms-causes),
+[EFSA on live yogurt](https://doi.org/10.2903/j.efsa.2010.1763),
+[bifidobacterial cross-feeding](https://pubmed.ncbi.nlm.nih.gov/16672507/)
+and [butyrate and regulatory T cells in mice](https://doi.org/10.1038/nature12721).
+
+The [M116 case](https://doi.org/10.1016/j.xcrm.2025.102368) reported high
+*Bifidobacterium* and *Faecalibacterium* at age 116. The displayed shares
+are from the **current simulation**, not that person. The separate
+[Japanese cohort](https://doi.org/10.1038/s41586-021-03832-5) reported
+unusual secondary bile acids and certain Odoribacteraceae strains.
+Classic's *Odoribacter splanchnicus* does not establish that function.
+No centenarian profile, specific isoalloLCA pathway or longevity score is
+inferred. Neither observation establishes a cause of exceptional lifespan.
+
 ### Lab > Compare runs
+
+**Dairy challenge** starts four copies with the same background, transit
+and prior servings. A = milk at 95% host lactase, B = milk at 10%, C =
+lactose-free at 10%, D = live yogurt at 10%. A, B and D have equal lactose
+grams to isolate the modeled mechanisms; none adds a supplement. For a
+clean comparison, start before serving anything on the main clock. Use
+the hour slider to inspect peaks; cumulative digestion, delivery, fermentation
+and outlet loss count all servings since the fork, including any pending
+digestion. The comparison CSV records the intervention and hourly results.
+
+For **Diet & transit**:
 
 Choose a diet and transit for A, B and C. **Start comparison** copies the
 live state three times, including delayed meals, contact and pressure memory,
@@ -113,7 +190,7 @@ and any stored rectal material. A defaults to current inputs. The schedule
 is inherited: with Auto off, new meals do not appear simply by changing diet.
 Queued food retains its original composition. Host mucin is a separate input.
 
-The browser steps the three CPU models in lockstep over 24 h, 7 days or
+The browser steps the CPU models in lockstep over 24 h, 7 days or
 30 days. These are parallel scenarios, not a requirement for multiple CPU
 cores. Each point represents one simulated hour. Pause to inspect earlier
 points or export a partial series. Changing the displayed metric or scrubber
@@ -123,7 +200,7 @@ not advance the main run or trigger its sampling schedule.
 
 Mucus, colony and matrix values average the four regions. Evacuation counts
 and dry residue out are cumulative since the comparison start. CSV includes
-the starting point, actual inputs and hourly values for all three scenarios.
+the starting point, actual inputs and hourly values for all scenarios.
 The comparison shows what this model does, not an estimate of treatment
 effect, uncertainty or an individual's clinical response.
 
@@ -314,7 +391,7 @@ distances, and are not on the scale of the whole-community readouts.
   solver. Assignment to a single guild simplifies overlapping functions.
 - Epithelial oxygen use responds to local butyrate. Mucin renewal and erosion
   change the two mucus layers. The inflammation index links barrier exposure,
-  oxygen and nitrate, not a mechanistic immune pathway. A marked breach means
+  immune signals, oxygen and nitrate, not a calibrated immune pathway. A marked breach means
   a thin model barrier, not an infection. Bile resistance is a proxy only.
 - Local guild occupancy affects uptake in the conserved turnover model;
   taxon biomass feeds back into regional carrying capacity. The local
@@ -410,7 +487,7 @@ compatible release and uptake, not a measured transfer between those cells.
 - **Acid pressure** combines local organic acid pools into a relative
   index. Excess local pressure slows uptake beyond the existing bulk pH
   response. It is neither a pH reading nor a model of targeted toxins.
-- **Available food** combines fiber, starch, simple sugars and peptides.
+- **Available food** combines fiber, starch, simple sugars, lactose and peptides.
   **Cross-feeding pool** combines glycan fragments, acetate, lactate and
   succinate. Select an individual resource to isolate its distribution.
   Resource colors are relative to that segment's current mean, with a
@@ -419,7 +496,7 @@ compatible release and uptake, not a measured transfer between those cells.
   pools without changing their totals. Mucin stays near the wall. Try
   this on Acid pressure, then press **+1 h** to see gradients reappear.
 
-Each segment has a 36 by 14 grid for each of 13 projected resources. They
+Each segment has a 36 by 14 grid for each of 14 projected resources. They
 move with flow, diffuse and respond to the uptake and release recorded by
 the turnover ledger. Each grid is reconciled to its paired lumen and mucus
 stock every hour. These maps are a redistribution, not a second inventory.
