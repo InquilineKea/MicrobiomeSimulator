@@ -112,8 +112,8 @@ globalThis.StudyView = (() => {
         return {card, diet, transit, results: card.querySelector(".arm-results")};
       });
       for (let g = 0.5; g <= 40; g += 0.5) $("trial-dose").add(new Option(`${g} g`, g));
-      $("trial-dose").onchange = () => this.configure(true, +$("trial-dose").value);
-      $("trial-kind").onchange = () => this.configure($("trial-kind").value === "dairy");
+      $("trial-dose").onchange = () => this.configure("dairy", +$("trial-dose").value);
+      $("trial-kind").onchange = () => this.configure($("trial-kind").value);
       for (const [k, name] of Object.entries(Study.measures)) $("trial-metric").add(new Option(name, k));
       $("trial-metric").onchange = $("trial-hour").oninput = () => this.draw();
       $("trial-start").onclick = () => this.start();
@@ -130,33 +130,38 @@ globalThis.StudyView = (() => {
         diet.value = ["Current inputs", "Mediterranean", "High fiber / butyrate", "Current inputs"][i];
         transit.value = model.colon.transit;
       });
-      this.configure(false);
+      this.configure("diet");
     }
-    configure(dairy, grams = 12) {
+    configure(kind, grams = 12) {
       this.toggle(false);
       this.job = null;
-      this.servings = dairy ? Dairy.challenge(grams) : null;
-      $("trial-kind").value = dairy ? "dairy" : "diet";
-      $("trial-dose-label").hidden = !dairy;
+      this.kind = kind;
+      const matched = kind !== "diet";
+      $("trial-kind").value = kind;
+      $("trial-dose-label").hidden = kind !== "dairy";
       $("trial-dose").value = grams;
-      $("trial-arms").classList.toggle("four", dairy);
-      $("trial-metric").value = dairy ? "stock" : "butyrate";
-      if (dairy) $("trial-length").value = "24";
+      $("trial-arms").classList.toggle("four", matched);
+      $("trial-metric").value = {diet: "butyrate", dairy: "stock", host: "inflammation", ecology: "bileDiversity"}[kind];
+      if (matched) $("trial-length").value = "24";
       this.cards.forEach(({card, diet, transit}, i) => {
-        card.hidden = i === 3 && !dairy;
-        diet.parentElement.hidden = transit.parentElement.hidden = dairy;
-        const food = card.querySelector(".arm-food"), s = this.servings?.[i];
-        food.hidden = !s;
-        food.textContent = s ? `${Dairy.foods[s.food][0]} / ${s.grams} g lactose / ${s.lactase}% lactase` : "";
+        card.hidden = i === 3 && !matched;
+        diet.parentElement.hidden = transit.parentElement.hidden = matched;
+        card.querySelector(".arm-food").hidden = !matched;
       });
       this.draw();
     }
+    scenarios() {
+      if (this.kind === "diet") return this.cards.slice(0, 3).map(({diet, transit}) =>
+        ({diet: diet.value, transit: transit.value}));
+      if (this.kind === "dairy") return Dairy.challenge(+$("trial-dose").value).map(serving => ({
+        serving, title: `${Dairy.foods[serving.food][0]} / ${serving.grams} g lactose / ${serving.lactase}% lactase`
+      }));
+      return Longevity.contrast(this.kind, this.model.colon.longevity);
+    }
     start() {
       this.toggle(false);
-      const settings = this.servings ? this.servings.map(serving =>
-        ({diet: "Current inputs", transit: this.model.colon.transit, serving})) :
-        this.cards.slice(0, 3).map(({diet, transit}) => ({diet: diet.value, transit: transit.value}));
-      this.job = new Study.Comparison(this.model, settings, +$("trial-length").value);
+      this.configs = this.scenarios();
+      this.job = new Study.Comparison(this.model, this.configs, +$("trial-length").value);
       $("trial-hour").value = 0;
       this.toggle(true);
     }
@@ -184,7 +189,7 @@ globalThis.StudyView = (() => {
       }
     }
     draw() {
-      if (!this.cards) return;
+      if (!this.model || !this.kind) return;
       const job = this.job, field = $("trial-hour"), metric = $("trial-metric").value;
       const done = job && job.elapsed === job.hours;
       $("trial-pause").disabled = !job || done;
@@ -207,24 +212,39 @@ globalThis.StudyView = (() => {
       }
       $("trial-status").textContent = job ?
         `${done ? "Complete" : this.running ? "Running" : "Paused"} / ${job.elapsed} of ${job.hours} h / started at h${job.start}` :
-        "Start to compare on a shared scale. A is the current input profile.";
-      $("trial-note").textContent = this.servings ?
+        "Start to compare on a shared scale. A is the reference.";
+      const configs = job ? this.configs : this.scenarios();
+      const scenario = configs[0].longevity;
+      const source = this.model.colon.seed[5] ? "Mapped bile guild." : scenario?.unresolved ?
+        "Unobserved bile conversion assumed." : "No mapped conversion; only residual secondary bile is available.";
+      $("trial-note").textContent = scenario ?
+        `Same starting community, diet, transit and accumulated history. ${source} ` +
+        (this.kind === "host" ? "B changes repair, C changes inflammatory background, D changes both." :
+          "B changes food competition, C redistributes LCA, D changes both.") +
+        " Settings are illustrative indices, not ages or lifespan estimates." :
+        this.kind === "dairy" ?
         "Four copies of this run, one serving each without supplemental lactase. Same background meals, prior servings and transit. Compare B with D at equal lactose. C adds no lactose. Changing the setup clears this comparison." :
         "Starts three copies at the same hour. Changing the experiment clears this comparison. " +
         (scheduled?.automatic && scheduled.schedule.some(h => h >= 0) ?
           "Pending meals are retained. Changes apply to future meals." :
           "Automatic meals are off. Enable a meal schedule in Colon to compare future diets.");
-      this.cards.forEach(({diet, transit, results}, n) => {
+      const highlights = {
+        host: ["inner", "junction", "permeability", "background"],
+        ecology: ["secondaryBile", "isoalloLca", "Bifidobacterium", "treg"],
+        dairy: ["delivered", "fermented", "breathH", "distension"],
+        diet: ["biomass", "diversity", "butyrate", "evacuations"]
+      };
+      this.cards.forEach(({card, diet, transit, results}, n) => {
         diet.disabled = transit.disabled = this.running;
+        card.querySelector(".arm-food").textContent = configs[n]?.title || "";
         const arm = job?.arms[n];
         if (!arm) { results.replaceChildren(); return; }
         const row = arm.rows[i], delta = Number((row[metric] - job.arms[0].rows[i][metric]).toFixed(3));
         results.innerHTML = `<small>${arm.diet} / ${arm.transit} / h${row.hour}</small>
           <strong>${number(row[metric])}</strong> ${Study.measures[metric]}
           <p>${n ? `${delta > 0 ? "+" : ""}${number(delta)} vs A` : "Reference"}</p>
-          <div class="study-values">${(this.servings ? ["delivered", "fermented", "breathH", "distension"] :
-            ["biomass", "diversity", "butyrate", "evacuations"]).map(k =>
-            `<span>${Study.measures[k]}<b>${row[k].toFixed(k === "evacuations" ? 0 : 2)}</b></span>`).join("")}</div>`;
+          <div class="study-values">${highlights[this.kind].map(k =>
+            `<span>${Study.measures[k]}<b>${row[k].toFixed(scenario ? 3 : k === "evacuations" ? 0 : 2)}</b></span>`).join("")}</div>`;
       });
       const canvas = $("trial-plot"), w = canvas.clientWidth, h = canvas.clientHeight;
       if (!w || !h) return;
@@ -263,11 +283,14 @@ globalThis.StudyView = (() => {
   return class Lab {
     constructor(model, advance) {
       this.trials = new Trials();
-      this.dairy = new DairyView(advance, grams => {
-        this.trials.configure(true, grams);
+      const compare = (kind, grams) => {
+        this.trials.configure(kind, grams);
         this.mode("compare");
         this.trials.start();
-      });
+        $("lab").scrollIntoView();
+      };
+      this.dairy = new DairyView(advance, grams => compare("dairy", grams));
+      this.longevity = new LongevityView(advance, compare);
       this.reset(model);
       Colon.regions.forEach((name, i) => $("series-region").add(new Option(name, i)));
       $("series-site").onchange = () => this.refresh();
@@ -297,10 +320,16 @@ globalThis.StudyView = (() => {
       $("lab-samples").onclick = () => this.mode("samples");
       $("lab-runs").onclick = () => this.mode("compare");
       $("lab-dairy").onclick = () => this.mode("dairy");
+      $("lab-longevity").onclick = () => this.mode("longevity");
+      $("open-longevity").onclick = () => {
+        this.mode("longevity");
+        $("lab").scrollIntoView();
+      };
     }
     mode(tab) {
       if (tab !== "compare" && this.trials.running) this.trials.toggle(false);
-      for (const [key, section, button] of [["samples", "series", "samples"], ["compare", "comparison", "runs"], ["dairy", "dairy", "dairy"]]) {
+      for (const [key, section, button] of [["samples", "series", "samples"], ["compare", "comparison", "runs"],
+        ["dairy", "dairy", "dairy"], ["longevity", "longevity", "longevity"]]) {
         $(`${section}-panel`).hidden = tab !== key;
         $(`lab-${button}`).setAttribute("aria-pressed", String(tab === key));
       }
@@ -312,6 +341,7 @@ globalThis.StudyView = (() => {
     reset(model) {
       this.trials.reset(model);
       this.dairy.reset(model);
+      this.longevity.reset(model);
       this.series = new Study.Series(model);
       for (const id of ["series-ref", "series-inspect"]) $(id).replaceChildren();
       $("series-auto").value = "0";
@@ -323,7 +353,8 @@ globalThis.StudyView = (() => {
       const {model, samples} = this.series;
       if (!$("comparison-panel").hidden) this.trials.draw();
       if (!$("dairy-panel").hidden) this.dairy.draw();
-      $("lab-run").textContent = `${model.sample || "Classic"} / ${model.rank} / main run paused at hour ${model.hour}`;
+      if (!$("longevity-panel").hidden) this.longevity.draw();
+      $("lab-run").textContent = `${model.sample ? `${model.sample} / ${model.rank}` : "Classic"} / main run paused at hour ${model.hour}`;
       const stool = $("series-site").value === "stool";
       $("series-location").hidden = stool;
       $("series-take").disabled = stool && !model.system.lastStool;

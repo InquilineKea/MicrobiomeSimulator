@@ -9,6 +9,9 @@ globalThis.ColonView = (() => {
   const sum = a => a.reduce((s, v) => s + v, 0);
   const trends = {
     host: [["inner", "Inner mucus"], ["outer", "Outer mucus"], ["inflammation", "Inflammation"]],
+    bile: [["primaryBile", "Primary"], ["secondaryBile", "Secondary"], ["bileMade", "Formed / h"]],
+    derivatives: [["isoLca", "isoLCA"], ["oxoLca", "3-oxoLCA"], ["isoalloLca", "isoalloLCA"]],
+    aging: [["background", "Background"], ["permeability", "Permeability"], ["inflammation", "Inflammation"]],
     regulation: [["treg", "Treg"], ["il10", "IL-10"], ["junction", "Junction integrity"]],
     cytokines: [["tnf", "TNF-alpha"], ["il1", "IL-1 beta"], ["il6", "IL-6"]],
     dairy: [["lactose", "Lactose (g)"], ["fermented", "Fermented (g in last hour)"]],
@@ -28,7 +31,8 @@ globalThis.ColonView = (() => {
     starch: "Resistant starch", inulin: "Inulin", pectin: "Pectin", peptides: "Peptides",
     oligo: "Oligosaccharides", acetate: "Acetate", butyrate: "Butyrate", propionate: "Propionate",
     lactate: "Lactate", succinate: "Succinate", hydrogen: "H2", co2: "CO2", methane: "CH4",
-    sulfide: "H2S", ammonia: "NH3", bcfa: "Branched-chain acids", primaryBile: "Primary bile", secondaryBile: "Secondary bile"
+    sulfide: "H2S", ammonia: "NH3", bcfa: "Branched-chain acids", primaryBile: "Primary bile", secondaryBile: "Secondary bile",
+    ...Longevity.acids
   };
   const host = {
     inner: "Inner mucus", outer: "Outer mucus", breach: "Breached sites", renewal: "Mucin renewal",

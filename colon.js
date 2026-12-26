@@ -7,6 +7,7 @@ globalThis.Colon = (() => {
   const contents = typeof module === "undefined" ? Digesta : require("./digesta.js");
   const chamber = typeof module === "undefined" ? Haustra : require("./haustra.js");
   const dairy = typeof module === "undefined" ? Dairy : require("./dairy.js");
+  const longevity = typeof module === "undefined" ? Longevity : require("./longevity.js");
   const regions = ["Ascending", "Transverse", "Descending", "Sigmoid"];
   const guilds = [
     ["Fiber degraders", "#65b8ff", "Bacteroides, Prevotella, R. bromii"],
@@ -143,6 +144,7 @@ globalThis.Colon = (() => {
       index, patch, flakes: [], ph: 6 + index * 0.25, flow: 0, water: 0, absorption: 0,
       viscosity: 1, pressureDrop: 0, peakShear: 0, motion: [], mode: "Rest",
       resistance: sat(0.04, 0.045),
+      background: 0, bileMade: 0, bileSignal: 0,
       inflammation: 0.02, inner: 1, outer: 1, permeability: 0.02, renewal: 1,
       iga: 0.1, amp: 0.1, ros: 0, oxidative: 0.75, erosion: 0, breach: 0,
       treg: 0.2, il10: 0.1, tnf: 0.02, il6: 0.02, il1: 0.02, junction: 0.98, antigen: 0,
@@ -155,7 +157,8 @@ globalThis.Colon = (() => {
         peptides: 0.35, sugars: 0.05, primaryBile: 0.07, sulfate: 0.08, precursors: 0.2,
         oligo: 0.18 * start, acetate: 0.32, succinate: 0.08, lactate: 0.06, fucose: 0.02,
         propionate: 0.13, butyrate: 0.16, hydrogen: 0.04, co2: 0.18, methane: 0.02,
-        secondaryBile: 0.04, ammonia: 0.06, bcfa: 0.03, sulfide: 0.01,
+        secondaryBile: 0.04, dca: 0.022, lca: 0.018, isoLca: 0, oxoLca: 0, isoalloLca: 0,
+        ammonia: 0.06, bcfa: 0.03, sulfide: 0.01,
         oxygen: 0.008, nitrate: 0.006, mucinOligo: 0, mucinButyrate: 0
       }
     };
@@ -180,21 +183,24 @@ globalThis.Colon = (() => {
 
   // Unwrapped mucosal patch: periodic along the wall, lumen at y=0,
   // capillaries at the other boundary. Use separate old/new buffers.
-  function radial(s, supply, fallback, activity) {
+  function radial(s, supply, fallback, activity, options) {
     const p = s.pool;
     const fuel = sat(p.butyrate, 0.043);
     // Lagged regulatory and innate signals. These are bounded proxies, not
     // counts or cytokine concentrations. The barrier still responds locally.
-    s.treg = smooth(s.treg, 0.62 * fuel + 0.23 * s.bifidoSignal, 0.11);
+    const stress = options.repair / 100;
+    s.background = smooth(s.background, 0.0012 * options.tone, 1 / 36);
+    s.bileSignal = options.signal ? 0.08 * sat(p.isoalloLca, 0.012) : 0;
+    s.treg = smooth(s.treg, 0.62 * fuel + 0.23 * s.bifidoSignal + s.bileSignal, 0.11);
     s.il10 = smooth(s.il10, 0.75 * s.treg + 0.18 * s.bifidoSignal, 0.28);
-    const trigger = sat(s.antigen ** 2, 0.16 ** 2);
+    const trigger = s.background + (1 - s.background) * sat(s.antigen ** 2, 0.16 ** 2);
     s.tnf = smooth(s.tnf, trigger * (1 - 0.22 * s.il10), 0.56);
     s.il1 = smooth(s.il1, (0.74 * trigger + 0.26 * s.ros) * (1 - 0.17 * s.il10), 0.37);
     s.il6 = smooth(s.il6, 0.46 * s.tnf + 0.54 * s.il1, 0.24);
-    s.junction = smooth(s.junction, clamp(0.93 + 0.07 * fuel + 0.06 * s.il10 - 0.44 * s.tnf - 0.22 * s.il1), 0.19);
+    s.junction = smooth(s.junction, clamp(0.93 + 0.07 * fuel + 0.06 * s.il10 - 0.44 * s.tnf - 0.22 * s.il1 - 0.08 * stress), 0.19);
     s.oxidative = fuel * (1 - 0.72 * s.inflammation);
     const protection = 0.18 + 0.82 * s.oxidative;
-    const renewal = supply * (0.57 + 0.53 * fuel) * (1 - 0.35 * s.inflammation);
+    const renewal = supply * (0.57 + 0.53 * fuel) * (1 - 0.35 * s.inflammation) * (1 - 0.2 * stress);
     let exchange = 0, digested = 0, exposure = 0;
     for (let x = 0; x < WIDTH; x++) {
       const site = s.patch[x], left = s.patch[(x + WIDTH - 1) % WIDTH], right = s.patch[(x + 1) % WIDTH];
@@ -225,7 +231,7 @@ globalThis.Colon = (() => {
       site.permeability = clamp(0.016 + 0.8 * (1 - clamp(site.inner)) ** 2 + 0.36 * damage + 0.16 * (1 - s.junction));
       const antigen = site.permeability * (0.32 + 4.5 * s.mobile[6] + 0.38 * (1 - site.outer / 1.8)) * (1 - 0.35 * s.iga);
       exposure += antigen / WIDTH;
-      const innate = sat(antigen ** 2, 0.16 ** 2);
+      const innate = s.background + (1 - s.background) * sat(antigen ** 2, 0.16 ** 2);
       const drive = 0.62 * innate + 0.15 * s.tnf + 0.13 * s.il6 + 0.10 * s.il1;
       site.inflammation = smooth(site.inflammation, drive * (1 - 0.21 * s.il10), 0.135);
     }
@@ -252,8 +258,9 @@ globalThis.Colon = (() => {
     for (const [k, coefficient] of Object.entries(products)) p[k] += coefficient * amount;
     return amount;
   }
-  function process(s, mucinSupply, hydrogenMix, generalistPressure) {
+  function process(s, mucinSupply, hydrogenMix, generalistPressure, reactor) {
     const p = s.pool;
+    const options = reactor.longevity;
     const fiber = polymer(p);
     const fallback = 1 / (1 + (fiber / 0.085) ** 2);
     const inhibition = 1 / (1 + p.hydrogen / 0.3);
@@ -263,7 +270,7 @@ globalThis.Colon = (() => {
       const sensitivity = g === 6 ? 1 : g === 2 ? anaerobic : 0.45 + 0.55 * anaerobic;
       return (m + s.resident[g]) * envelope * sensitivity;
     });
-    const mucus = radial(s, mucinSupply, fallback * generalistPressure, 0.7 + 0.3 * inhibition);
+    const mucus = radial(s, mucinSupply, fallback * generalistPressure, 0.7 + 0.3 * inhibition, options);
     p.oligo += mucus * 0.36;
     p.mucinOligo += mucus * 0.36;
     p.fucose += mucus * 0.12;
@@ -294,7 +301,11 @@ globalThis.Colon = (() => {
     flux[4] += convert(p, consumption * hydrogenMix[0], { hydrogen: 1, co2: 0.25 }, { methane: 0.25 });
     flux[4] += convert(p, consumption * hydrogenMix[1], { hydrogen: 1, co2: 0.5 }, { acetate: 0.25 });
     flux[4] += convert(p, consumption * hydrogenMix[2], { hydrogen: 1, sulfate: 0.25 }, { sulfide: 0.25 });
-    flux[5] = convert(p, 0.88 * capacity[5] * sat(p.primaryBile, 0.04), { primaryBile: 1 }, { secondaryBile: 0.86 });
+    // Unresolved activity is an opt-in counterfactual for starts without
+    // a mapped guild. It never changes membership or creates microbial mass.
+    const activity = sat(total(capacity), 0.45);
+    const bileCapacity = !reactor.seed[5] && options.unresolved ? 0.009 * activity : capacity[5];
+    flux[5] = longevity.transform(s, bileCapacity, activity, DT, options, reactor.bileLedger);
     for (const k of ["oxygen", "nitrate"]) {
       flux[6] += convert(p, 1.6 * capacity[6] * sat(p.sugars, 0.03) * sat(p[k], 0.017),
         { sugars: 1, [k]: 0.26 }, { acetate: 0.58, co2: 0.18 });
@@ -350,6 +361,7 @@ globalThis.Colon = (() => {
     constructor(catalog, highButyrate = false) {
       this.upper = new UpperGI();
       this.bifidoResponse = 1;
+      this.longevity = longevity.settings();
       this.consumers = [];
       this.transit = "Normal";
       this.rheology = {...motor.defaults};
@@ -373,7 +385,9 @@ globalThis.Colon = (() => {
       this.passage = new contents.Passage(this.nodes);
       this.gas = chamber.initialize(this.nodes, this.passage.portions);
       if (highButyrate) for (const s of this.nodes) s.pool.butyrate *= 1.6;
-      this.fields = Object.keys(this.nodes[0].pool);
+      this.fields = Object.keys(this.nodes[0].pool).filter(k => k !== "secondaryBile");
+      const initial = total(this.nodes.map(s => s.pool.primaryBile + longevity.secondary(s.pool)));
+      this.bileLedger = {initial, input: 0, converted: 0, out: 0, peakError: 0};
       this.indices = guilds.map((_, g) => g);
     }
     advance(hour, levels, disrupt, mass) {
@@ -390,6 +404,7 @@ globalThis.Colon = (() => {
       for (const s of this.nodes) {
         s.motion = [];
         s.retainedWater = 0;
+        s.bileMade = 0;
         s.bifidoSignal = this.bifidoResponse * s.bifidoActivity;
       }
       this.passage.exits = [];
@@ -432,12 +447,15 @@ globalThis.Colon = (() => {
           s.flow = s.index === this.nodes.length - 1 ? Math.max(0, f.discharge) : f.discharge;
         }
         chamber.driftFlakes(this.nodes);
+        const outlet = this.nodes.at(-1);
+        this.bileLedger.out += DT * outlet.flow * (outlet.pool.primaryBile + outlet.pool.secondaryBile);
+        this.bileLedger.input += inflow.primaryBile;
         transport(this.nodes, "pool", this.fields, 0.018, DT);
         transport(this.nodes, "mobile", this.indices, 0.012, DT);
         transport(this.nodes, "yeast", contents.indices, 0.012, DT);
         for (const k of feedKeys) this.nodes[0].pool[k] += inflow[k];
         for (const s of this.nodes) {
-          process(s, levels[3] / 60, this.hydrogenMix, pressure);
+          process(s, levels[3] / 60, this.hydrogenMix, pressure, this);
           populations(s, capacity, this.exposure, this.spectrum);
         }
         this.exposure *= Math.exp(-0.52 * DT);
@@ -464,6 +482,7 @@ globalThis.Colon = (() => {
         pulses: total(s.motion.map(f => f.bursts.length)), flakes: s.flakes.length,
         mobile: total(s.mobile), attached: total(s.resident), resting: total(s.resting),
         inner: s.inner, outer: s.outer, breach: s.breach, permeability: s.permeability,
+        background: s.background, bileSignal: s.bileSignal, bileMade: s.bileMade, bileDiversity: longevity.diversity(s.pool),
         inflammation: s.inflammation, oxidative: s.oxidative, erosion: s.erosion,
         treg: s.treg, il10: s.il10, tnf: s.tnf, il6: s.il6, il1: s.il1, antigen: s.antigen,
         junction: s.junction, bifidoSignal: s.bifidoSignal, lactose: s.lactose, fermented: s.fermented,
@@ -473,6 +492,7 @@ globalThis.Colon = (() => {
       const avg = k => mean(nodes, s => s[k]);
       return {
         nodes, motility: this.nodes.map(s => s.mode), rheology: {...this.rheology},
+        longevity: {...this.longevity}, bile: longevity.summary(nodes, this.bileLedger),
         passed: this.passage.count, residueOut: this.passage.expelled,
         evacuations: this.passage.evacuations, rectal: this.passage.fill,
         splits: this.passage.splits, joins: this.passage.joins, cohesion: this.passage.cohesion,

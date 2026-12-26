@@ -685,6 +685,9 @@
       <h2>Dairy &amp; immunity</h2>
       <p>Serve once in Lab, then advance time to follow undigested lactose in Colon &gt; Gradients. Live yogurt starters help digest their own serving upstream. They do not seed a new population. Residual sugar can retain water, support fermentation and change gas clearance. Breath indices are not ppm or a diagnosis. ${cite("yogurt")}.</p>
       <p>Local butyrate and a hypothetical bifidobacterial signal support regulatory activity. Barrier exposure drives inflammatory feedback. Treg, cytokine and junction readings are illustrative, not assays. The butyrate mechanism has experimental evidence in mice. ${cite("treg")}, ${cite("bifido")}.</p>
+      <h2>Longevity &amp; bile acid ecology</h2>
+      <p>In Lab &gt; Longevity, vary mucus repair and persistent inflammation independently. Test two study-inspired community shifts without rewriting the original abundances. Neither is a reconstructed person or a prediction of lifespan. ${cite("m116")}, ${cite("extreme")}, ${cite("aging")}.</p>
+      <p>Secondary bile is the sum of five illustrative pools. Spreading LCA across derivatives changes composition, not total stock. The optional isoalloLCA signal is a mouse-inspired hypothesis. A missing guild is not proof of absent function. ${cite("bile")}, ${cite("bileAging")}, ${cite("bileImmune")}.</p>
       <p>Watch next advances the same run to a reversal or surge in the selected segment. Light arrows follow downstream flow; gold arrows show backflow. The signed flow chart shows hourly averages, not the instantaneous movement inside each pocket.</p>
       <p>In Flow, point or tap between the centerline at the top and mucus below. Streaks trace passive particles. Pressure is relative to the downstream edge. Shear stress is a magnitude; elastic stress and shear rate are signed. Base viscosity is the shear-thinning fluid's low-stress limit before adding yield and memory. The readings are model indices, not measurements.</p>
       <p>Yield zones shows where the contents move together as a plug rather than sliding past one another. A plug can travel even though its internal shear rate is zero. Plug depth is the fraction of the center-to-wall distance at the probe. Elastic stress shows the stored part of the stress. It can oppose a push and cause brief recoil after release.</p>
@@ -1087,7 +1090,7 @@
   $("export").onclick = () => {
     const world = new Habitat.Frame(model, 1);
     const snapshot = {
-      model: "MicrobiomeSimulator 3.4 | illustrative, not calibrated",
+      model: "MicrobiomeSimulator 3.5 | illustrative, not calibrated",
       profile: model.sample, rank: model.rank,
       startDiet: model.startDiet, reportedContext: model.sample === "Seed1337" ? "Vegetarian; high butyrate, very low TMAO (qualitative)" : null,
       tmaoDisplayScale: model.system.tmaoSignal,

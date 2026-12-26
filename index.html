@@ -15,6 +15,7 @@
   <script defer src="Seed1337.js"></script>
   <script defer src="multiscale.js"></script>
   <script defer src="dairy.js"></script>
+  <script defer src="longevity.js"></script>
   <script defer src="motility.js"></script>
   <script defer src="digesta.js"></script>
   <script defer src="haustra.js"></script>
@@ -39,6 +40,7 @@
   <script defer src="assays.js"></script>
   <script defer src="study.js"></script>
   <script defer src="dairy-view.js"></script>
+  <script defer src="longevity-view.js"></script>
   <script defer src="study-view.js"></script>
   <script defer src="interface.js"></script>
 </head>
@@ -240,6 +242,9 @@
           <div class="row"><h2><i data-icon="pulse"></i>Segment history</h2>
             <select id="trace" aria-label="Local trend">
               <option value="host">Barrier &amp; inflammation</option>
+              <option value="bile">Bile pools &amp; formation</option>
+              <option value="derivatives">LCA derivatives</option>
+              <option value="aging">Barrier stress</option>
               <option value="regulation">Treg, IL-10 &amp; junctions</option>
               <option value="cytokines">Inflammatory signals</option>
               <option value="dairy">Lactose &amp; fermentation</option>
@@ -306,6 +311,7 @@
         <div class="segmented" role="group" aria-label="Lab view">
           <button id="lab-samples" aria-pressed="true">Sequencing</button>
           <button id="lab-dairy" aria-pressed="false">Dairy &amp; immunity</button>
+          <button id="lab-longevity" aria-pressed="false">Longevity</button>
           <button id="lab-runs" aria-pressed="false">Compare runs</button>
         </div>
       </div>
@@ -411,18 +417,87 @@
             <div id="immune-readings"></div>
           </section>
         </div>
+        <button class="link" id="open-longevity">Explore centenarian studies &amp; bile acids<i data-icon="right"></i></button>
+      </section>
+      <section id="longevity-panel" hidden aria-label="Longevity and bile acid ecology">
+        <div class="row longevity-head">
+          <div>
+            <h2>Longevity &amp; bile acid ecology</h2>
+            <p>Test hypotheses on this community. No age, health score or lifespan is inferred.</p>
+          </div>
+          <div class="study-actions">
+            <button class="outline" id="age-step">+1 h</button>
+            <button class="outline" id="age-six">+6 h</button>
+            <button class="primary" id="age-day">Advance 24 h</button>
+          </div>
+        </div>
+        <div class="age-grid">
+          <section class="study-block age-input">
+            <div class="row"><h2>Next hours</h2><button class="link" id="age-reset">Reset settings</button></div>
+            <label>Community shift<select id="age-community"></select></label>
+            <p id="age-pattern"></p>
+            <label class="knob"><span class="row">Repair stress <output for="age-repair"></output></span>
+              <input type="range" id="age-repair" aria-label="Repair stress" min="0" max="100" step="5"></label>
+            <label class="knob"><span class="row">Inflammatory background <output for="age-tone"></output></span>
+              <input type="range" id="age-tone" aria-label="Inflammatory background" min="0" max="100" step="5"></label>
+            <label class="knob"><span class="row">LCA spread <output for="age-spectrum"></output></span>
+              <input type="range" id="age-spectrum" aria-label="Diversification of LCA" min="0" max="100" step="5"></label>
+            <label id="age-unresolved-label"><input type="checkbox" id="age-unresolved"> Assume unobserved bile conversion</label>
+            <label><input type="checkbox" id="age-signal"> Test isoalloLCA to Treg signaling</label>
+            <p id="age-changes" role="status"></p>
+            <details><summary>What do these settings change?</summary>
+              <p>These are scenario indices, not years or percentages. Repair stress slows mucus renewal and weakens junctions. Background inflammation builds and fades slowly. LCA spread moves existing lithocholic acid into three derivatives. It cannot create more bile.</p>
+              <p>Only isoalloLCA has an optional regulatory input, inspired by mouse experiments. Reset settings changes future inputs, not previous results.</p>
+            </details>
+          </section>
+          <section class="study-block age-spectrum">
+            <div class="row"><h2>Secondary bile acids</h2><button class="link" id="age-all" aria-pressed="true">Whole colon</button></div>
+            <p id="age-source"></p>
+            <div id="age-totals" class="study-values"></div>
+            <div id="age-regions" aria-label="Inspect a colon region" role="group"></div>
+            <p>Select a region to inspect it. Bar length shows local stock on a shared scale.</p>
+            <div id="age-acids"></div>
+            <small>Effective types measure how evenly the secondary pool is distributed. Five equal amounts give 5. More types do not mean better health.</small>
+          </section>
+        </div>
+        <div class="age-pair">
+          <section class="study-block">
+            <div class="row"><h2>Barrier &amp; immune response</h2><span id="age-place"></span></div>
+            <p id="age-period"></p>
+            <div id="age-trends"></div>
+          </section>
+          <section class="study-block">
+            <h2>Community in this run</h2>
+            <p>Live shares versus the starting distribution, not study measurements. A shift changes competition for food; it cannot add missing taxa.</p>
+            <div id="age-genera"></div>
+            <p>Christensenella is a genus proxy, not a measurement of the whole Christensenellaceae family.</p>
+          </section>
+        </div>
+        <section class="study-block">
+          <h2>Separate the effects</h2>
+          <p>Run four matched copies: neither factor, each alone, then both. Your main clock stays paused. Starting a comparison replaces the previous comparison.</p>
+          <div class="study-actions">
+            <button class="outline" id="age-host">Compare repair &amp; inflammation</button>
+            <button class="outline" id="age-ecology">Compare community &amp; bile</button>
+          </div>
+          <p id="age-design"></p>
+        </section>
         <section class="study-block" id="age-note">
-          <h2>What did centenarian studies find?</h2>
-          <p>The <a href="https://doi.org/10.1016/j.xcrm.2025.102368" target="_blank" rel="noreferrer">M116 case study</a> reported high relative abundances of <i>Bifidobacterium</i> and <i>Faecalibacterium</i> at age 116. These are genera, not unique longevity strains. The study cannot show that yogurt caused the pattern or prolonged life.</p>
-          <div id="age-genera" class="study-values"></div>
-          <p>A <a href="https://doi.org/10.1038/s41586-021-03832-5" target="_blank" rel="noreferrer">separate Japanese cohort</a> linked certain Odoribacteraceae strains to unusual secondary bile acids such as isoalloLCA. Classic includes <i>Odoribacter splanchnicus</i>, not a confirmed study isolate. No individual centenarian profile, isoalloLCA pathway or lifespan prediction is modeled.</p>
+          <h2>What did the studies find?</h2>
+          <p>The <a href="https://doi.org/10.1016/j.xcrm.2025.102368" target="_blank" rel="noreferrer">M116 case study</a> reported high relative abundances of <i>Bifidobacterium</i> and <i>Faecalibacterium</i> at age 116. This does not show that yogurt caused the pattern or prolonged life.</p>
+          <p>An <a href="https://doi.org/10.1016/j.cub.2016.04.016" target="_blank" rel="noreferrer">Italian cohort including people aged 105 to 109</a> reported enrichment or higher prevalence of groups including <i>Akkermansia</i>, <i>Bifidobacterium</i> and Christensenellaceae. Neither community shift recreates a participant.</p>
+          <p>A <a href="https://doi.org/10.1038/s41586-021-03832-5" target="_blank" rel="noreferrer">separate Japanese cohort</a> reported unusual lithocholic acid derivatives and studied particular Odoribacteraceae isolates. Classic's <i>Odoribacter splanchnicus</i> is not a confirmed study isolate. The broad spectrum here is a hypothetical mixture, not evidence for a strain or pathway.</p>
+          <p>See also <a href="https://doi.org/10.1038/s41586-019-1785-z" target="_blank" rel="noreferrer">immune effects in mice</a> and <a href="https://doi.org/10.1186/s12979-024-00469-6" target="_blank" rel="noreferrer">inflammation and barrier function across age</a>. The simulator does not assume barrier decline is inevitable or that it always precedes inflammation.</p>
         </section>
       </section>
       <section id="comparison-panel" hidden>
         <div class="row">
           <h2>Matched scenarios</h2>
           <div class="study-actions">
-            <select id="trial-kind" aria-label="Experiment"><option value="diet">Diet &amp; transit</option><option value="dairy">Dairy challenge</option></select>
+            <select id="trial-kind" aria-label="Experiment">
+              <option value="diet">Diet &amp; transit</option><option value="dairy">Dairy challenge</option>
+              <option value="host">Repair &amp; inflammation</option><option value="ecology">Community &amp; bile</option>
+            </select>
             <label id="trial-dose-label" hidden>Matched lactose <select id="trial-dose" aria-label="Matched lactose"></select></label>
             <select id="trial-length" aria-label="Duration"><option value="24">24 hours</option><option value="168" selected>7 days</option><option value="720">30 days</option></select>
             <button class="primary" id="trial-start">Start comparison</button>

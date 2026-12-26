@@ -162,16 +162,89 @@ All coefficients and timescales are illustrative. Background:
 [bifidobacterial cross-feeding](https://pubmed.ncbi.nlm.nih.gov/16672507/)
 and [butyrate and regulatory T cells in mice](https://doi.org/10.1038/nature12721).
 
-The [M116 case](https://doi.org/10.1016/j.xcrm.2025.102368) reported high
-*Bifidobacterium* and *Faecalibacterium* at age 116. The displayed shares
-are from the **current simulation**, not that person. The separate
-[Japanese cohort](https://doi.org/10.1038/s41586-021-03832-5) reported
-unusual secondary bile acids and certain Odoribacteraceae strains.
-Classic's *Odoribacter splanchnicus* does not establish that function.
-No centenarian profile, specific isoalloLCA pathway or longevity score is
-inferred. Neither observation establishes a cause of exceptional lifespan.
+### Lab > Longevity
+
+**Longevity & bile acid ecology** tests hypotheses about barrier aging and
+microbial metabolism. It does not simulate years of aging or estimate a
+person's health, biological age or lifespan. All settings and coefficients
+are illustrative. A simulation hour is the same hour used in Colon.
+
+Start in Classic. Set **LCA spread** to 80 and advance 24 h. Select a
+region in the bar chart to inspect its secondary bile composition and
+barrier history. **Whole colon** gives pooled bile amounts and mean host
+signals. Open **Colon > Segment history** for local bile, LCA derivative
+and barrier stress trajectories. **Reset settings** restores the default
+rules for future hours without erasing history or restoring old stocks.
+
+**Community shifts.** The [M116 case](https://doi.org/10.1016/j.xcrm.2025.102368)
+reported high *Bifidobacterium* and *Faecalibacterium* at age 116. A separate
+[Italian study](https://doi.org/10.1016/j.cub.2016.04.016) including people
+aged 105 to 109 reported enrichment or higher prevalence of groups including
+*Akkermansia*, *Bifidobacterium* and Christensenellaceae. The Italian option
+uses *Christensenella* as a partial proxy for that family. Neither study
+establishes a universal community of long-lived people. These settings
+increase modeled access to existing food by a factor of 1.25 for the
+selected groups. They never add missing residents, force a target abundance
+or edit the measured starting fractions. The table compares live shares
+with the **original starting distribution**, before Classic's first week.
+
+**Bile accounting.** The existing meal and transport model delivers a
+single primary bile pool. The bile guild transforms it to secondary bile,
+retaining 86% in model equivalents. Of that, 55% enters deoxycholic acid
+(DCA) and 45% lithocholic acid (LCA). These illustrative proportions also
+split the initial secondary stock. Conjugation, separate primary species
+and enterohepatic recirculation are not modeled. See the
+[bile acid review](https://doi.org/10.1038/s41579-022-00805-x).
+
+- The original secondary total is now a readout, not another transported
+  stock. Each of five components undergoes the same regional transport.
+  The model checks that initial stock plus delivered bile equals remaining
+  primary and secondary bile, outlet loss and the 14% conversion loss.
+  This is a separate balance in arbitrary pool units, not carbon mass.
+  **Formed / h** counts only new secondary bile from primary during the
+  last hour. Redistribution within the pool does not count as production.
+- Classic has a mapped bile guild. A profile without a mapped guild can
+  still start with residual secondary bile. **Assume unobserved bile
+  conversion** adds hypothetical activity proportional to local community
+  activity only for such profiles. It is off by default. Neither its absence
+  nor its presence establishes a function from taxonomic sequencing.
+- **LCA spread** redistributes existing LCA into illustrative isoLCA,
+  3-oxoLCA and isoalloLCA pools (50:32:18 of redistributed stock). The rate
+  varies with regional activity. This is a lumped composition model, not
+  a biochemical pathway or strain attribution. The
+  [Japanese centenarian study](https://doi.org/10.1038/s41586-021-03832-5)
+  reported unusual LCA derivatives and studied particular Odoribacteraceae
+  isolates. Classic's *Odoribacter splanchnicus* is not a confirmed isolate.
+- **Effective types** is `exp(-sum(p * ln(p)))` for positive secondary
+  shares `p`. One type gives 1; five equal shares give 5. Below 1e-9 model
+  units the chart shows no pool (0 in comparisons). This is not taxonomic
+  diversity. Greater chemical diversity does not imply a benefit.
+
+**Host hypotheses.** Repair stress reduces mucus renewal by up to 20%
+and the junction target by up to 0.08. Inflammatory background raises a
+separate basal drive toward at most 0.12 with a 36-hour response time,
+including when a setting is reduced. Both use existing local barrier,
+cytokine and exposure feedback. Age is not an input: barrier change and
+inflammation may occur in different orders. See
+[inflammation and barrier function](https://doi.org/10.1186/s12979-024-00469-6).
+An optional [mouse-inspired](https://doi.org/10.1038/s41586-019-1785-z)
+isoalloLCA input adds at most 0.08 to the regulatory T cell target. It is
+zero without isoalloLCA. Switching it off removes that input, not bile
+metabolism, prior immune state or the existing bile resistance proxy.
 
 ### Lab > Compare runs
+
+**Repair & inflammation** and **Community & bile** are two-factor experiments.
+Each starts four matched copies of the current run: A neither, B first
+factor, C second factor, D both. A is the reference for these factors only;
+every branch inherits prior exposures, substrate, diet, transit and resident
+history. Nonzero settings in Longevity supply the test levels. With zero
+settings the examples use repair stress 60, inflammatory background 60,
+M116-inspired food competition and LCA spread 80. The other controls,
+including assumed conversion and the Treg link, stay fixed. Compare
+the hourly trajectories or export the CSV for all settings, pooled bile
+amounts, host means and genus percentages. An unrepresented genus has
+zero share in the simulation, not a measured absence in a person.
 
 **Dairy challenge** starts four copies with the same background, transit
 and prior servings. A = milk at 95% host lactase, B = milk at 10%, C =

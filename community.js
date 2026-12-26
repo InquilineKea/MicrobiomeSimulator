@@ -4,6 +4,7 @@
 globalThis.Gut = (() => {
   const { System } = typeof module === "undefined" ? Turnover : require("./turnover.js");
   const dairy = typeof module === "undefined" ? Dairy : require("./dairy.js");
+  const longevity = typeof module === "undefined" ? Longevity : require("./longevity.js");
   const groups = [
     ["Firmicutes", "Bacillota", "#43e8bb", 41],
     ["Bacteroidetes", "Bacteroidota", "#5babff", 32],
@@ -242,6 +243,10 @@ globalThis.Gut = (() => {
     treg: ["Furusawa et al., 2013", "Butyrate and colonic regulatory T cells in mice", "10.1038/nature12721"],
     m116: ["M116 study, 2025", "The multiomics blueprint of the individual with the most extreme lifespan", "10.1016/j.xcrm.2025.102368"],
     bileAging: ["Sato et al., 2021", "Bile acid pathways in a Japanese centenarian cohort", "10.1038/s41586-021-03832-5"],
+    extreme: ["Biagi et al., 2016", "Gut microbiota and extreme longevity in an Italian cohort", "10.1016/j.cub.2016.04.016"],
+    bile: ["Collins et al., 2023", "Bile acids and the gut microbiota", "10.1038/s41579-022-00805-x"],
+    bileImmune: ["Hang et al., 2019", "Bile acid metabolites and T cell differentiation in mice", "10.1038/s41586-019-1785-z"],
+    aging: ["Immunity & Ageing, 2024", "Inflammation and barrier function across age", "10.1186/s12979-024-00469-6"],
     cross: ["Culp & Goodman, 2023", "Cross-feeding in the gut microbiome", "10.1016/j.chom.2023.03.016"],
     contact: ["Wexler et al., 2016", "Contact-dependent competition in gut symbionts", "10.1073/pnas.1525637113"],
     acids: ["Louis & Flint, 2017", "Formation of propionate and butyrate", "10.1111/1462-2920.13589"],
@@ -412,6 +417,11 @@ globalThis.Gut = (() => {
         carbon: this.budget.current.C, electrons: this.budget.current.E, error: this.budget.relative,
         unscaledTmao: 90 * this.system.tmao,
         ...this.colon.snapshot(), ...this.chemistry, ...summarize(this.mass, this.catalog.species) };
+      const genera = Object.fromEntries(longevity.genera.map(name => [name, 0]));
+      for (const {id, genus} of this.system.agents) {
+        if (Object.hasOwn(genera, genus)) genera[genus] += this.current.shares[id];
+      }
+      this.current.genera = genera;
       this.history.push(this.current);
       if (this.history.length > 169) this.history.shift();
     }

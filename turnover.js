@@ -10,6 +10,7 @@ const Turnover = (() => {
   const contents = typeof module === "undefined" ? Digesta : require("./digesta.js");
   const chamber = typeof module === "undefined" ? Haustra : require("./haustra.js");
   const dairy = typeof module === "undefined" ? Dairy : require("./dairy.js");
+  const longevity = typeof module === "undefined" ? Longevity : require("./longevity.js");
   const {Budget, Transport, fraction, monod} = core;
   const {max, min, exp, sin, PI} = Math;
   const electrons = {f: 4, s: 4, g: 4, v: 4, m: 4, p: 4.2, x: 4, a: 4, l: 4, u: 3.5, r: 14 / 3, b: 5, e: 6, t: 2, c: 0};
@@ -181,7 +182,7 @@ const Turnover = (() => {
         // fabricated strain-specific pathway.
         const products = [...s.makes].filter(k => productKeys.includes(k));
         const standardDiet = diet.filter(k => k !== "v");
-        return {id: s.id, base: s.base, diet: diet.length ? diet : ["g", "p"],
+        return {id: s.id, base: s.base, genus: longevity.genus(s.name), diet: diet.length ? diet : ["g", "p"],
           standardDiet: standardDiet.length ? standardDiet : ["g", "p"],
           lactoseRole: s.lactoseRole, adaptation: 0, bifido: /^Bifidobacterium\b/.test(s.name),
           products, mucus: s.food.includes("m"), location: 1 + s.id % count, intake: 0};
@@ -407,7 +408,10 @@ const Turnover = (() => {
       const site = spatial?.nodes[a.location - 1];
       const guild = spatial?.membership[a.id];
       const occupation = site ? (site.mobile[guild] + site.resident[guild]) / spatial.seed[guild] : 1;
-      const activity = 0.24 + 0.76 * min(1.7, occupation);
+      // A study-inspired shift changes competition for existing resources,
+      // never the recorded starting proportions or unrepresented taxa.
+      const favored = spatial && longevity.patterns[spatial.longevity.community].genera.includes(a.genus);
+      const activity = (0.24 + 0.76 * min(1.7, occupation)) * (favored ? 1.25 : 1);
       const local = spatial && this.patches[a.location - 1].chemistry;
       for (let y = 1; y <= 2; y++) {
         const i = a.location + width * y;

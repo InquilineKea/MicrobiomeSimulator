@@ -161,7 +161,65 @@ main:has(#lab:not([hidden])) aside { display: none; }
 .dairy-bar b { color: var(--ink-bar); }
 #dairy-consumers { margin-bottom: 24px; max-height: 235px; overflow-y: auto; padding-right: 6px; }
 #age-note a { display: inline; color: var(--mint); text-decoration: underline; }
-#age-genera { max-width: 620px; }
+#open-longevity { margin-top: 18px; text-align: left; }
+#lab :is(#age-day,#trial-start) { margin-top: 0; }
+.longevity-head h2 { font-size: 22px; }
+.age-grid, .age-pair { display: grid; gap: 20px; grid-template-columns: minmax(292px,0.8fr) minmax(0,1.8fr); }
+.age-pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#longevity-panel .study-block { min-width: 0; }
+#longevity-panel .age-input {
+  background: radial-gradient(ellipse at 0 0, #274c514d, transparent 64%), #111c26;
+  border-top-color: #579895;
+}
+.age-input label { display: block; margin-top: 17px; font-size: 13px; }
+#lab #age-community { display: block; width: 100%; margin: 6px 0; }
+#lab #age-changes { color: #f7ca8a; margin-top: 16px; }
+.age-input details { margin-top: 12px; }
+.age-input summary { cursor: pointer; font-size: 13px; color: var(--mint); }
+#age-totals { grid-template-columns: repeat(4,minmax(0,1fr)); border-block: 1px solid var(--line); margin: 16px 0; }
+#age-totals b { font-size: clamp(16px,1.6vw,24px); }
+#age-totals span:last-child b { color: #f7ca8a; }
+#age-all[aria-pressed=false] { text-decoration: underline; }
+#age-regions { display: grid; gap: 5px; }
+#age-regions button {
+  display: grid; align-items: center; grid-template-columns: 90px 1fr 54px; text-align: left;
+  padding: 10px; border: 1px solid transparent; font-size: 13px; background: #09141db0;
+}
+#age-regions button[aria-pressed=true] { border-color: #5eddb670; background: #153231; color: var(--mint); }
+.age-stack { display: flex; height: 17px; overflow: hidden; border-radius: 4px;
+  background: repeating-linear-gradient(90deg, #23323d 0, #23323d 1px, #18242e 1px, #18242e 10%); }
+.age-stack i { transition: width .28s ease; }
+#age-acids { display: grid; gap: 10px; grid-template-columns: repeat(5,minmax(0,1fr)); margin-top: 20px; }
+#age-acids div { border-top: 3px solid var(--acid); display: grid; gap: 2px; padding-top: 6px; font-size: 12px; color: #9db4c8; }
+#age-acids div span:first-child { color: var(--acid); }
+#age-acids b { color: var(--ink); font: 16px var(--mono); }
+#age-place { font-size: 13px; color: var(--mint); }
+#age-trends > div, #age-genera > div {
+  display: grid; align-items: center; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line);
+  grid-template-columns: 138px minmax(0,1fr) 64px; font-size: 13px; color: #c5d5e4;
+}
+#age-trends svg { width: 100%; height: 24px; overflow: visible; color: var(--mint); }
+#age-trends > div:nth-child(n+3):nth-child(-n+5) svg { color: #f6aa84; }
+#age-genera > div { grid-template-columns: minmax(0,1fr) 66px 66px; padding: 12px 0; }
+#age-genera span:not(:first-child), #age-trends b, #age-regions b, #age-genera b { font: 13px var(--mono); text-align: right; }
+#age-genera b { color: var(--mint); }
+#age-genera .age-absent { grid-column: 2 / -1; color: #9bb2c4; }
+#trial-arms.four .study-values span { overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .age-stack i { transition: none; } }
+@media (max-width: 880px) {
+  .age-grid, .age-pair { grid-template-columns: minmax(0,1fr); gap: 0; }
+}
+@media (max-width: 610px) {
+  .study-head .segmented { display: grid; grid-template-columns: 1fr 1fr; }
+  #age-acids { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #age-regions button { grid-template-columns: 75px 1fr 47px; padding: 8px 4px; font-size: 12px; }
+  #age-trends > div { grid-template-columns: 101px minmax(0,1fr) 51px; gap: 8px; font-size: 12px; }
+  #age-genera > div { grid-template-columns: minmax(0,1fr) 49px 49px; gap: 5px; font-size: 12px; }
+  #age-genera span:not(:first-child), #age-genera b, #age-trends b, #age-regions b { font-size: 11px; }
+  #lab #longevity-panel .study-actions { gap: 6px; }
+  #lab #longevity-panel .study-actions button { padding-inline: 9px; white-space: normal; }
+  #lab #trial-metric { width: 100%; }
+}
 #trial-arms.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
 #trial-dose-label { margin: 0; }
 .arm-food { color: var(--arm); font-size: 13px; }

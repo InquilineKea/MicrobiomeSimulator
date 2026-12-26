@@ -135,11 +135,6 @@ globalThis.DairyView = (() => {
       const site = f.nodes[+$("immune-region").value];
       $("immune-readings").innerHTML = Object.entries(signals).map(([key, name], i) =>
         bar(name, site[key].toFixed(4), site[key], colors[i < 5 ? 0 : 3])).join("");
-      $("age-genera").innerHTML = values(["Bifidobacterium", "Faecalibacterium"].map(genus => {
-        const members = model.catalog.present.filter(s => s.name.split(/[ _]/)[0] === genus);
-        const share = members.reduce((n, s) => n + f.shares[s.id], 0);
-        return [`${genus} in this run`, members.length ? `${share.toFixed(2)}%` : "Not represented"];
-      }));
     }
   };
 })();

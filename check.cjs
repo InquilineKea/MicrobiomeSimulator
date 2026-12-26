@@ -8,6 +8,7 @@ const Gradients = require("./gradients.js");
 const Motility = require("./motility.js");
 const Digesta = require("./digesta.js");
 const Dairy = require("./dairy.js");
+const Longevity = require("./longevity.js");
 const Haustra = require("./haustra.js");
 const Habitat = require("./habitat.js");
 const Individuals = require("./individuals.js");
@@ -504,6 +505,93 @@ test("bifidobacterial signaling is a separate hypothesis, not a fixed abundance 
     for (const key of ["il10", "il6", "il1", "tnf", "treg", "iga", "junction", "inflammation"])
       assert.ok(s[key] >= 0 && s[key] <= 1);
   }
+});
+
+test("secondary bile diversity describes composition, not amount or new production", () => {
+  const p = {dca: 0, lca: 0, isoLca: 0, oxoLca: 0, isoalloLca: 0};
+  assert.equal(Longevity.diversity(p), 0);
+  p.dca = 0.5;
+  assert.equal(Longevity.diversity(p), 1);
+  p.lca = 0.5;
+  assert.equal(Longevity.diversity(p), 2);
+  assert.throws(() => Longevity.settings({tone: NaN}), RangeError);
+  const m = new Community("Genus", "Seed1337");
+  const basal = m.fork(), spread = m.fork();
+  spread.colon.longevity = Longevity.settings({spectrum: 80, signal: false});
+  for (let i = 0; i < 12; i++) {
+    basal.step(); spread.step();
+    assert.equal(spread.current.bile.bileMade, 0);
+    assert.ok(Math.abs(basal.current.bile.secondaryBile - spread.current.bile.secondaryBile) < 1e-10);
+    assert.ok(spread.current.nodes.every(n => !n.bileSignal));
+  }
+  assert.ok(spread.current.bile.bileDiversity > basal.current.bile.bileDiversity);
+  const signal = spread.fork();
+  signal.colon.longevity.signal = true;
+  signal.step(); spread.step();
+  assert.ok(signal.current.nodes.every((n, i) => n.bileSignal > 0 && n.treg > spread.current.nodes[i].treg));
+  assert.equal(signal.history.at(-2).longevity.signal, false);
+});
+
+test("regional bile components balance input, conversion losses and outlet through meals and transit", () => {
+  const m = new Community();
+  m.colon.longevity = Longevity.settings({spectrum: 70, community: "italy"});
+  m.serveDairy({food: "milk", grams: 12, lactase: 10});
+  let formed = 0;
+  const initial = m.current.bile.primaryBile + m.current.bile.secondaryBile;
+  const ledger = m.colon.bileLedger, before = {...ledger};
+  for (let h = 0; h < 36; h++) {
+    if (h === 12) m.colon.transit = "Fast";
+    if (h === 24) m.levels = [...presets.Fasting];
+    m.step(h === 18);
+    const {bile, nodes} = m.current;
+    formed += bile.bileMade;
+    for (const node of nodes) {
+      assert.ok(Longevity.keys.every(k => Number.isFinite(node[k]) && node[k] >= 0));
+      assert.ok(Math.abs(node.secondaryBile - Longevity.secondary(node)) < 1e-12);
+    }
+    assert.ok(Math.abs(initial + ledger.input - before.input - (ledger.out - before.out) -
+      formed * 0.14 / 0.86 - bile.primaryBile - bile.secondaryBile) < 1e-10);
+  }
+  assert.ok(formed > 0 && ledger.out > before.out && ledger.peakError < 1e-10);
+  assert.ok(m.budget.peak < 1e-10 && m.current.dairy.peakError < 1e-10);
+});
+
+test("matched ecology arms separate community competition from bile diversity without adding taxa", () => {
+  const m = new Community("Species", "Seed1337");
+  assert.equal(m.colon.seed[5], 0);
+  const initial = JSON.stringify([m.current, m.colon, m.mass]);
+  const settings = Longevity.settings({unresolved: true});
+  const job = new Study.Comparison(m, Longevity.contrast("ecology", settings), 24);
+  for (let i = 0; i < 24; i++) job.step();
+  for (const {branch, rows} of job.arms) {
+    assert.deepEqual(rows[0], job.arms[0].rows[0]);
+    assert.ok(rows.every(r => Object.values(r).every(Number.isFinite)));
+    assert.equal(branch.colon.seed[5], 0);
+    assert.ok(branch.current.bile.bileMade > 0 && branch.budget.peak < 1e-10);
+    assert.equal(branch.current.genera.Akkermansia, 0);
+    assert.equal(branch.current.genera.Christensenella, 0);
+  }
+  const [a, b, c, d] = job.arms.map(arm => arm.rows.at(-1));
+  assert.ok(b.Bifidobacterium > a.Bifidobacterium && b.Faecalibacterium > a.Faecalibacterium);
+  assert.ok(c.bileDiversity > a.bileDiversity && d.bileDiversity > b.bileDiversity);
+  assert.ok(c.isoalloLca > 0 && !a.isoalloLca && !b.isoalloLca);
+  assert.ok(job.export().includes('"scenario_unresolved"') && job.export().includes('"m116"'));
+  assert.equal(JSON.stringify([m.current, m.colon, m.mass]), initial);
+});
+
+test("repair stress and inflammatory background can vary independently and relax over time", () => {
+  const m = new Community("Species", "Seed1337");
+  const job = new Study.Comparison(m, Longevity.contrast("host", m.colon.longevity), 36);
+  for (let i = 0; i < 36; i++) job.step();
+  const [a, b, c, d] = job.arms.map(arm => arm.rows.at(-1));
+  assert.ok(b.inner < a.inner && b.permeability > a.permeability && !b.background);
+  assert.ok(c.background > 0 && c.inflammation > a.inflammation && c.tnf > a.tnf);
+  assert.ok(d.inflammation > c.inflammation && d.junction < b.junction);
+  const branch = job.arms[2].branch;
+  branch.colon.longevity = Longevity.settings();
+  branch.step();
+  assert.ok(branch.current.nodes.every(s => s.background > 0 && s.background < c.background));
+  assert.equal(m.hour, 0);
 });
 
 test("manual meals travel through all upstream stages; fasting adds no meal", () => {
