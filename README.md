@@ -1,5 +1,7 @@
 # MicrobiomeSimulator
 
+[**Open the simulator**](https://inquilinekea.github.io/MicrobiomeSimulator/)
+
 An offline gut microbiome simulator for education and exploratory research.
 Explore the colon at different scales, follow bacterial families, compare diets
 and examine simulated samples. The model is illustrative, not a clinical prediction.
